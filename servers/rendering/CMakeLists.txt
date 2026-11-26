@@ -40,8 +40,8 @@ add_dependencies(orca-rendering orca-shader-resources)
 # 新 RHI（RenderingDeviceRefactor）固定为 Vulkan，因此不再需要全局默认后端宏。
 
 if(ORCA_RENDERER_VULKAN)
-    # Vulkan 只接受 SPIR-V：把 shaders-vulkan/<name>/{vert,frag}.glsl 用 glslc
-    # 离线编译成 <build>/resources/shaders-vulkan/<name>/{vert,frag}.spv。
+    # Vulkan 只接受 SPIR-V：把 shaders-vulkan/<name>/{vert,frag,geo}.glsl 用 glslc
+    # 离线编译成 <build>/resources/shaders-vulkan/<name>/{vert,frag,geo}.spv。
     # 运行时由 ShaderLoader::load_spirv() 通过 res://shaders-vulkan/... 读取。
     if(Vulkan_GLSLC_EXECUTABLE AND EXISTS "${Vulkan_GLSLC_EXECUTABLE}")
         set(ORCA_GLSLC_EXECUTABLE "${Vulkan_GLSLC_EXECUTABLE}")
@@ -62,12 +62,14 @@ if(ORCA_RENDERER_VULKAN)
         string(REGEX REPLACE "\\.glsl$" ".spv" shader_output_relative "${shader_relative}")
         set(shader_output "${CMAKE_BINARY_DIR}/resources/shaders-vulkan/${shader_output_relative}")
 
-        # 用文件名决定 stage：本目录约定只放 vert.glsl / frag.glsl。
+        # 用文件名决定 stage：本目录约定只放 vert.glsl / frag.glsl / geo.glsl
         get_filename_component(shader_file_name "${shader_source}" NAME)
         if(shader_file_name MATCHES "^vert\\.")
             set(shader_stage vert)
         elseif(shader_file_name MATCHES "^frag\\.")
             set(shader_stage frag)
+        elseif(shader_file_name MATCHES "^geo\\.")
+            set(shader_stage geom)
         else()
             message(FATAL_ERROR "无法从文件名推断 shader stage: ${shader_source}")
         endif()
