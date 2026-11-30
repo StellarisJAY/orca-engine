@@ -89,6 +89,8 @@ void RenderingMainPass::init(const RenderPassContext &context)
     pipeline_layout_desc.label = "main";
     pipeline_layout_desc.bind_group_layouts.emplace_back(context.frame_objects_layout);
     pipeline_layout_desc.bind_group_layouts.emplace_back(context.material_layout);
+    pipeline_layout_desc.bind_group_layouts.emplace_back(context.gbuffer_bg_layout);
+
     main_pipeline_layout = rendering_device->create_pipeline_layout(pipeline_layout_desc);
     pipeline_desc.pipeline_layout = main_pipeline_layout;
     main_pipeline = rendering_device->create_render_pipeline(pipeline_desc);
@@ -114,11 +116,11 @@ void RenderingMainPass::process(const RenderPassContext &context, const std::vec
     const auto render_pass = rendering_device->encoder_begin_render_pass(context.encoder, pass_desc);
     rendering_device->pass_set_pipeline(render_pass, main_pipeline);
     rendering_device->pass_set_viewport(render_pass, 0, 0, viewport_w, viewport_h, 0, 1.0);
+    rendering_device->pass_set_bind_group(render_pass, 2, context.gbuffer_bind_group, nullptr, 0);
 
     uint32_t item_idx = 0;
     for (const auto &item : draw_items)
     {
-        // TODO 材质绑定
         // 按 stride 选择动态偏移
         const uint32_t dynamic_offset = item_idx * context.object_uniform_stride;
         rendering_device->pass_set_bind_group(render_pass, 0, context.frame_obj_bind_group, &dynamic_offset, 1);

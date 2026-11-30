@@ -24,6 +24,10 @@ struct RenderPassContext
 
     // G-Buffer
     
+    /// @brief G-Buffer 绑定组
+    BindGroupHandle gbuffer_bind_group;
+    /// @brief G-Buffer 绑定组布局
+    BindGroupLayoutHandle gbuffer_bg_layout;
     /// @brief g-buffer position
     TextureViewHandle g_position;
     /// @brief g-buffer normal

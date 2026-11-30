@@ -23,7 +23,6 @@ layout(std140, set=0, binding=1) uniform ObjectUniforms {
 // 顶点着色器向片段着色器输出
 layout(location = 0) out VertexOut {
     vec3 world_position;
-    vec3 normal;
     vec2 uv;
 } vertex_out;
 
@@ -33,6 +32,5 @@ void main()
     gl_Position = frame_uniforms.projection * frame_uniforms.view * world_position;
     gl_Position.y = -gl_Position.y;
     vertex_out.world_position = world_position.xyz;
-    vertex_out.normal = vec3(object_uniforms.model * vec4(a_normal, 0));
     vertex_out.uv = a_uv;
 }

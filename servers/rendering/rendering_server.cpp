@@ -204,6 +204,67 @@ bool RenderingServer::init()
                                                                         .aspect = TextureAspect::Color,
                                                                     });
 
+    // gbuffer sampler
+    gbuffer_sampler = rendering_device->create_sampler(SamplerDesc{});
+    // gbuffer bindgroup layout
+    BindGroupLayoutDesc gbuffer_bg;
+    gbuffer_bg.entries.emplace_back(BindGroupLayoutEntry{
+        .binding = 0,
+        .visibility = ShaderStage::FRAGMENT,
+        .type = BindingType::Sampler,
+    });
+    for (uint32_t binding = 1; binding <= 4; binding++)
+    {
+        gbuffer_bg.entries.emplace_back(BindGroupLayoutEntry{
+            .binding = binding,
+            .visibility = ShaderStage::FRAGMENT,
+            .type = BindingType::Texture2D,
+        });
+    }
+    gbuffer_bg_layout = rendering_device->create_bind_group_layout(gbuffer_bg);
+
+    // gbuffer bindgroup
+
+    BindGroupDesc gbuffer_bg_desc;
+    gbuffer_bg_desc.label = "main-gbuffer";
+    gbuffer_bg_desc.layout = gbuffer_bg_layout;
+    gbuffer_bg_desc.entries.emplace_back(BindGroupEntry{
+        .binding = 0,
+        .resource = BindingResource{
+            .type = BindingType::Sampler,
+            .sampler = gbuffer_sampler,
+        },
+    });
+    gbuffer_bg_desc.entries.emplace_back(BindGroupEntry{
+        .binding = 1,
+        .resource = BindingResource{
+            .type = BindingType::Texture2D,
+            .texture_view = g_position_view,
+        }
+    });
+    gbuffer_bg_desc.entries.emplace_back(BindGroupEntry{
+        .binding = 2,
+        .resource = BindingResource{
+            .type = BindingType::Texture2D,
+            .texture_view = g_normal_view,
+        }
+    });
+    gbuffer_bg_desc.entries.emplace_back(BindGroupEntry{
+        .binding = 3,
+        .resource = BindingResource{
+            .type = BindingType::Texture2D,
+            .texture_view = g_metallic_roughness_view,
+        }
+    });
+    gbuffer_bg_desc.entries.emplace_back(BindGroupEntry{
+        .binding = 4,
+        .resource = BindingResource{
+            .type = BindingType::Texture2D,
+            .texture_view = g_albedo_view,
+        }
+    });
+    gbuffer_bind_group = rendering_device->create_bind_group(gbuffer_bg_desc);
+
     RenderPassContext context;
     context.frame_obj_bind_group = frame_obj_bind_group;
     context.frame_uniform_buffer = frame_uniform_buffer;
@@ -213,6 +274,8 @@ bool RenderingServer::init()
     context.g_position = g_position_view;
     context.g_normal = g_normal_view;
     context.g_metallic_roughness = g_metallic_roughness_view;
+    context.gbuffer_bg_layout = gbuffer_bg_layout;
+    context.gbuffer_bind_group = gbuffer_bind_group;
 
     main_pass = memnew(RenderingMainPass);
     main_pass->init(context);
@@ -239,6 +302,8 @@ void RenderingServer::destroy()
         memdelete(gbuffer_pass);
     }
 
+    rendering_device->destroy_bind_group(gbuffer_bind_group);
+    rendering_device->destroy_bind_group_layout(gbuffer_bg_layout);
     rendering_device->destroy_texture_view(g_position_view);
     rendering_device->destroy_texture_view(g_normal_view);
     rendering_device->destroy_texture_view(g_metallic_roughness_view);
@@ -529,11 +594,12 @@ void RenderingServer::draw()
     frame_uniforms.camera_position[1] = camera_data->transform.origin.y;
     frame_uniforms.camera_position[2] = camera_data->transform.origin.z;
     frame_uniforms.camera_position[3] = 1;
+    // 屏幕大小
+    uint32_t swp_w, swp_h;
+    rendering_device->get_swapchain_size(swp_w, swp_h);
+    frame_uniforms.screen_size[0] = swp_w;
+    frame_uniforms.screen_size[1] = swp_h;
     // TODO 环境光颜色和强度
-    // real_t ambient_color[3];
-    // env_data->ambient_color.normalize_rgb(ambient_color);
-    // memcpy(frame_uniforms.ambient_color_strength, ambient_color, 3);
-    // frame_uniforms.ambient_color_strength[3] = env_data->ambient_strength;
     // TODO 灯光uniforms
 
     // 写入frame uniform buffer
@@ -575,12 +641,14 @@ void RenderingServer::draw()
         .frame_obj_bind_group = frame_obj_bind_group,
         .frame_objects_layout = frame_objects_layout,
         .material_layout = material_layout,
+        .gbuffer_bind_group = gbuffer_bind_group,
+        .gbuffer_bg_layout = gbuffer_bg_layout,
         .g_position = g_position_view,
         .g_normal = g_normal_view,
         .g_metallic_roughness = g_metallic_roughness_view,
         .g_albedo = g_albedo_view,
     };
-    gbuffer_pass->process(context, draw_items, nullptr);
+    // gbuffer_pass->process(context, draw_items, nullptr);
     main_pass->process(context, draw_items, nullptr);
 
     const auto command_buffer = rendering_device->encoder_finish(encoder);

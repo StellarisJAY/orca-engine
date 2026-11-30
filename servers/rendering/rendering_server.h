@@ -44,7 +44,7 @@ private:
     RID default_texture_metallic = 0;
     RID default_texture_ao = 0;
     RID default_texture_height = 0;
-    
+
     RID default_material = 0;
     RID current_camera = 0;
     RID current_scene = 0;
@@ -78,7 +78,7 @@ private:
     BindGroupLayoutHandle material_layout;
 
     // G-Buffer
-    
+
     /// @brief g-buffer position
     TextureHandle g_position;
     TextureViewHandle g_position_view;
@@ -92,8 +92,16 @@ private:
     TextureHandle g_albedo;
     TextureViewHandle g_albedo_view;
 
+    /// @brief G-Buffer 绑定组
+    BindGroupHandle gbuffer_bind_group;
+    /// @brief G-Buffer 绑定组布局
+    BindGroupLayoutHandle gbuffer_bg_layout;
+    /// @brief G-Buffer Sampler
+    SamplerHandle gbuffer_sampler;
+
     RenderingPass *main_pass = nullptr;
     RenderingPass *gbuffer_pass = nullptr;
+
 public:
     static void create_singleton();
     static void destroy_singletone();
@@ -124,20 +132,20 @@ public:
     /// @param pixels 打包后的像素数据，一共6张贴图按+x,-x,+y,-y,+z,-z顺序打包
     /// @param srgb 是否sRGB
     void set_skybox_cubemap(RID skybox,
-        uint32_t width, uint32_t height,
-        uint8_t channels,
-        const std::vector<uint8_t> &pixels,
-        bool srgb,
-        bool linear_filter);
+                            uint32_t width, uint32_t height,
+                            uint8_t channels,
+                            const std::vector<uint8_t> &pixels,
+                            bool srgb,
+                            bool linear_filter);
 
     // 网格体资源
-    
+
     /// @brief 创建渲染端网格体资源
     /// @return RID
     RID create_mesh();
     /// @brief 向网格体增加表面，表面用来区分同一网格体的不同材质的部分
     /// @param mesh RID
-    /// @param material RID 
+    /// @param material RID
     /// @param vertices 顶点集合
     /// @param normals 顶点法线集合
     /// @param uvs 顶点uv集合
@@ -145,20 +153,20 @@ public:
     /// @param bitangents 顶点副切线集合
     /// @param indices 面顶点索引
     void add_mesh_surface(
-        RID mesh, 
+        RID mesh,
         RID material,
-        const std::vector<Vector3> &vertices, 
-        const std::vector<Vector3> &normals, 
-        const std::vector<Vector2> &uvs, 
-        const std::vector<Vector3> &tangents, 
-        const std::vector<Vector3> &bitangents, 
+        const std::vector<Vector3> &vertices,
+        const std::vector<Vector3> &normals,
+        const std::vector<Vector2> &uvs,
+        const std::vector<Vector3> &tangents,
+        const std::vector<Vector3> &bitangents,
         const std::vector<uint32_t> &indices);
     /// @brief 释放网格体资源
     /// @param mesh RID
     void free_mesh(RID mesh);
 
     // 渲染实例资源
-    
+
     /// @brief 创建渲染实例，一个实例下一个网格体，实例用来维护物体的transform、可见性和所属场景
     /// @return RID
     RID create_instance();
@@ -184,22 +192,22 @@ public:
     void set_instance_override_material(RID instance, RID material);
 
     // 材质资源
-    
+
     /// @brief 创建材质资源
     /// @return RID
     RID create_material();
-    RID create_material_with_texture(const std::vector<RID>& texture_slots);
+    RID create_material_with_texture(const std::vector<RID> &texture_slots);
     /// @brief 设置基础色
     /// @param mat RID
     /// @param color 颜色
     void set_material_albedo(RID mat, const Color &color);
     /// @brief 设置粗糙度
     /// @param mat RID
-    /// @param roughness 粗糙度 0.01~1.0 
+    /// @param roughness 粗糙度 0.01~1.0
     void set_material_roughness(RID mat, float roughness);
     /// @brief 设置金属度
     /// @param mat RID
-    /// @param metallic 金属度 0~1 
+    /// @param metallic 金属度 0~1
     void set_material_metallic(RID mat, float metallic);
     /// @brief 设置材质纹理
     /// @param mat RID
@@ -208,7 +216,7 @@ public:
     void set_material_texture(RID mat, uint8_t slot, RID texture);
     /// @brief 设置材质的缩放
     /// @param mat RID
-    /// @param uv_scale uv缩放 
+    /// @param uv_scale uv缩放
     /// @param parallax_scale 视差缩放
     /// @param parallax_flip 视差深度/高度翻转
     void set_material_scales(RID mat, const Vector2 &uv_scale, float parallax_scale, bool parallax_flip);
@@ -222,7 +230,7 @@ public:
     void set_material_ao_strength(RID mat, float ao_strength);
 
     // 纹理资源
-    
+
     /// @brief 创建图像纹理资源
     /// @return RID
     RID create_texture();
@@ -245,15 +253,15 @@ public:
         bool repeat,
         bool linear_filter,
         bool gen_mipmap);
-    
+
     RID create_texture_2d(uint32_t width, uint32_t height, uint8_t channels, bool srgb);
     RID create_texture_3d(uint32_t width, uint32_t height, uint8_t channels, bool srgb);
     /// @brief 设置纹理采样
-    /// @param texture 
-    /// @param repeat 
-    /// @param linear_filter 
+    /// @param texture
+    /// @param repeat
+    /// @param linear_filter
     void set_texture_sampler(RID texture, bool repeat, bool linear_filter);
-    void write_texture(RID texture,uint8_t layer, uint32_t x, uint32_t y, uint32_t width, uint32_t height, const std::vector<uint8_t> &pixels);
+    void write_texture(RID texture, uint8_t layer, uint32_t x, uint32_t y, uint32_t width, uint32_t height, const std::vector<uint8_t> &pixels);
     void free_texture(RID texture);
 
     // 相机资源
