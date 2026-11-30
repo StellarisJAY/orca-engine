@@ -1,0 +1,268 @@
+#include "rendering_server.h"
+#include "rendering_uniforms.h"
+#include "rendering_pass.h"
+#include "os/memory.h"
+
+bool RenderingServer::init()
+{
+    auto rendering_device = RenderingDeviceRefactor::get_singleton();
+
+    // bindGroup layout：材质和纹理
+    BindGroupLayoutDesc group1_desc;
+    group1_desc.label = "material";
+    // binding(0) 材质uniforms
+    group1_desc.entries.emplace_back(BindGroupLayoutEntry{
+        .binding = 0,
+        .visibility = ShaderStage::FRAGMENT,
+        .type = BindingType::UniformBuffer,
+    });
+    // binding(1) 材质纹理sampler
+    group1_desc.entries.emplace_back(BindGroupLayoutEntry{
+        .binding = 1,
+        .visibility = ShaderStage::FRAGMENT,
+        .type = BindingType::Sampler,
+    });
+    // binding(2~7) 材质纹理槽
+    //
+    // 用 SampledImage2D（Vulkan SAMPLED_IMAGE）而不是组合的 Texture2D：材质 shader 按
+    // `uniform texture2D` + `sampler2D(texture, material_sampler)` 的分离写法采样，
+    // 采样器统一由 binding(1) 的 Sampler 提供。
+    // for (uint32_t slot = 0; slot < 6; slot++)
+    // {
+    //     group1_desc.entries.emplace_back(BindGroupLayoutEntry{
+    //         .binding = slot + 2,
+    //         .visibility = ShaderStage::FRAGMENT,
+    //         .type = BindingType::SampledImage2D,
+    //     });
+    // }
+    material_layout = rendering_device->create_bind_group_layout(group1_desc);
+
+    if (!init_frame_object_uniforms())
+        return false;
+    if (!init_gbuffer_resources())
+        return false;
+    if (!init_default_resources())
+        return false;
+
+    // TODO
+    // bindGroup layout：灯光
+
+    RenderPassContext context;
+    context.frame_obj_bind_group = frame_obj_bind_group;
+    context.frame_uniform_buffer = frame_uniform_buffer;
+    context.frame_objects_layout = frame_objects_layout;
+    context.objects_uniform_buffer = objects_uniform_buffer;
+    context.material_layout = material_layout;
+    context.g_position = g_position_view;
+    context.g_normal = g_normal_view;
+    context.g_metallic_roughness = g_metallic_roughness_view;
+    context.gbuffer_bg_layout = gbuffer_bg_layout;
+    context.gbuffer_bind_group = gbuffer_bind_group;
+
+    main_pass = memnew(RenderingMainPass);
+    main_pass->init(context);
+
+    gbuffer_pass = memnew(RenderingGBufferPass);
+    gbuffer_pass->init(context);
+
+    return true;
+}
+
+/// @brief 初始化默认资源：默认材质
+/// @return
+bool RenderingServer::init_default_resources()
+{
+    // 创建默认材质，纯白，0.5粗糙度，非金属，没有贴图纹理
+    default_material = create_material_with_texture({});
+    set_material_albedo(default_material, Color{255, 255, 255});
+    set_material_metallic(default_material, 0.0);
+    set_material_roughness(default_material, 0.5);
+    return true;
+}
+
+/// @brief 创建延迟渲染gbuffer共用资源
+/// @return
+bool RenderingServer::init_gbuffer_resources()
+{
+    auto rendering_device = RenderingDeviceRefactor::get_singleton();
+    uint32_t scr_width, scr_height;
+    rendering_device->get_swapchain_size(scr_width, scr_height);
+
+    // 相同的纹理参数：屏幕输出宽高作为纹理宽高
+    TextureDescRefactor texture_desc{
+        .dim = TextureDimension::Texture2D,
+        .width = scr_width,
+        .height = scr_height,
+        .usage = TextureUsage::RENDER_ATTACHMENT | TextureUsage::TEXTURE_BINDING,
+    };
+
+    TextureViewDesc texture_view_desc{
+        .dim = TextureViewDimension::Texture2D,
+        .aspect = TextureAspect::Color,
+    };
+
+    // g-buffer Position
+    texture_desc.format = Format::RGBA16Float;
+    g_position = rendering_device->create_texture(texture_desc);
+    g_position_view = rendering_device->create_texture_view(g_position, texture_view_desc);
+
+    // g-buffer Normal
+    texture_desc.format = Format::RGBA16Float;
+    g_normal = rendering_device->create_texture(texture_desc);
+    g_normal_view = rendering_device->create_texture_view(g_normal, texture_view_desc);
+
+    // g-buffer Metallic Roughness
+    texture_desc.format = Format::RG8Unorm;
+    g_metallic_roughness = rendering_device->create_texture(texture_desc);
+    g_metallic_roughness_view = rendering_device->create_texture_view(g_metallic_roughness, texture_view_desc);
+
+    // g-buffer albedo
+    texture_desc.format = Format::RGBA8Unorm;
+    g_albedo = rendering_device->create_texture(texture_desc);
+    g_albedo_view = rendering_device->create_texture_view(g_albedo, texture_view_desc);
+
+    BindGroupLayoutDesc gbuffer_layout;
+    BindGroupDesc gbuffer_bg_desc;
+    gbuffer_bg_desc.label = "main-gbuffer";
+
+    // gbuffer sampler
+    gbuffer_sampler = rendering_device->create_sampler(SamplerDesc{});
+    gbuffer_layout.entries.emplace_back(BindGroupLayoutEntry{
+        .binding = 0,
+        .visibility = ShaderStage::FRAGMENT,
+        .type = BindingType::Sampler,
+    });
+    gbuffer_bg_desc.entries.emplace_back(BindGroupEntry{
+        .binding = 0,
+        .resource = BindingResource{
+            .type = BindingType::Sampler,
+            .sampler = gbuffer_sampler,
+        },
+    });
+
+    std::array<TextureViewHandle, 4> texture_views = {g_position_view, g_normal_view, g_metallic_roughness_view, g_albedo_view};
+    uint32_t slot = 1;
+    for (const auto &view : texture_views)
+    {
+        gbuffer_layout.entries.emplace_back(BindGroupLayoutEntry{
+            .binding = slot,
+            .visibility = ShaderStage::FRAGMENT,
+            .type = BindingType::SampledImage2D,
+        });
+        gbuffer_bg_desc.entries.emplace_back(BindGroupEntry{
+            .binding = slot,
+            .resource = BindingResource{
+                .type = BindingType::SampledImage2D,
+                .texture_view = view,
+            }});
+        slot++;
+    }
+
+    gbuffer_bg_layout = rendering_device->create_bind_group_layout(gbuffer_layout);
+    if (!gbuffer_bg_layout.is_valid())
+    {
+        std::printf("[ERROR] RenderingServer::init: failed to create gbuffer_bg_layout\n");
+        return false;
+    }
+    gbuffer_bg_desc.layout = gbuffer_bg_layout;
+    gbuffer_bind_group = rendering_device->create_bind_group(gbuffer_bg_desc);
+    if (!gbuffer_bind_group.is_valid())
+    {
+        std::printf("[ERROR] RenderingServer::init: failed to create gbuffer_bind_group\n");
+        return false;
+    }
+    return true;
+}
+
+bool RenderingServer::init_frame_object_uniforms()
+{
+    auto rendering_device = RenderingDeviceRefactor::get_singleton();
+    // 创建帧全局uniform buffer
+    GPUBufferDesc frame_uniforms_desc;
+    frame_uniforms_desc.label = "frame_uniforms";
+    frame_uniforms_desc.size = sizeof(FrameUniforms);
+    frame_uniforms_desc.usage = GPUBufferUsage::COPY_DST | GPUBufferUsage::UNIFORM;
+    frame_uniform_buffer = rendering_device->create_buffer(frame_uniforms_desc);
+    if (!frame_uniform_buffer.is_valid())
+    {
+        std::printf("[ERROR] RenderingServer::init: failed to create frame_uniform_buffer\n");
+        return false;
+    }
+
+    // 创建物体uniform buffer，dynamic offsets。
+    const uint64_t uniform_alignment =
+        std::max<uint64_t>(1, rendering_device->get_min_uniform_buffer_offset_alignment());
+    const uint64_t uniform_range = rendering_device->get_max_uniform_buffer_range();
+    object_uniform_stride = static_cast<uint32_t>(
+        (sizeof(ObjectUniforms) + uniform_alignment - 1) / uniform_alignment * uniform_alignment);
+    max_object_count = static_cast<uint32_t>(
+        std::min<uint64_t>(1024, uniform_range / object_uniform_stride));
+    if (max_object_count == 0)
+    {
+        std::printf("[ERROR] RenderingServer::init: ObjectUniforms(%zu B, stride %u B) does not fit "
+                    "maxUniformBufferRange(%llu B)\n",
+                    sizeof(ObjectUniforms), object_uniform_stride,
+                    static_cast<unsigned long long>(uniform_range));
+        return false;
+    }
+
+    GPUBufferDesc objects_uniforms_desc;
+    objects_uniforms_desc.label = "objects_uniforms";
+    objects_uniforms_desc.size = static_cast<uint64_t>(object_uniform_stride) * max_object_count;
+    objects_uniforms_desc.usage = GPUBufferUsage::COPY_DST | GPUBufferUsage::UNIFORM;
+    objects_uniform_buffer = rendering_device->create_buffer(objects_uniforms_desc);
+    if (!objects_uniform_buffer.is_valid())
+    {
+        std::printf("[ERROR] RenderingServer::init: failed to create objects_uniform_buffer\n");
+        return false;
+    }
+
+    // bindGroup layout： 帧全局uniform和物体uniforms
+    BindGroupLayoutDesc group0_desc;
+    group0_desc.label = "frame&objects";
+    // binding(0) 帧全局uniforms
+    group0_desc.entries.emplace_back(BindGroupLayoutEntry{
+        .binding = 0,
+        .visibility = ShaderStage::VERTEX | ShaderStage::FRAGMENT,
+        .type = BindingType::UniformBuffer,
+    });
+    // binding(1) 物体uniforms
+    group0_desc.entries.emplace_back(BindGroupLayoutEntry{
+        .binding = 1,
+        .visibility = ShaderStage::VERTEX | ShaderStage::FRAGMENT,
+        .type = BindingType::UniformBuffer,
+        .name = "object",
+        .min_binding_size = 0,
+        .has_dynamic_offset = true,
+    });
+    frame_objects_layout = rendering_device->create_bind_group_layout(group0_desc);
+
+    // 物体uniform buffer绑定组
+    BindGroupDesc frame_obj_bg_desc;
+    frame_obj_bg_desc.label = "objects";
+    frame_obj_bg_desc.layout = frame_objects_layout;
+    frame_obj_bg_desc.entries.emplace_back(BindGroupEntry{
+        .binding = 0,
+        .resource = BindingResource{
+            .type = BindingType::UniformBuffer,
+            .buffer = frame_uniform_buffer,
+            .size = sizeof(FrameUniforms),
+        }});
+    frame_obj_bg_desc.entries.emplace_back(BindGroupEntry{
+        .binding = 1,
+        .resource = BindingResource{
+            .type = BindingType::UniformBuffer,
+            .buffer = objects_uniform_buffer,
+            // 动态 UBO 的 descriptor range 是"单个物体"的字节数，动态偏移负责
+            // 指向具体物体。若这里填整块 buffer 大小，range 会超过
+            // maxUniformBufferRange（VUID-VkDescriptorBufferInfo-range-00330）。
+            .size = sizeof(ObjectUniforms),
+        }});
+    frame_obj_bind_group = rendering_device->create_bind_group(frame_obj_bg_desc);
+    if (!frame_obj_bind_group.is_valid())
+    {
+        std::printf("[ERROR] RenderingServer::init: failed to create frame_obj_bind_group\n");
+        return false;
+    }
+    return true;
+}

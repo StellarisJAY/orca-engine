@@ -214,15 +214,17 @@ $env:ORCA_VULKAN_INIT_TEST_EXIT_AFTER_INIT = '1'
   buffer 释放）；validation 无 VUID。拒绝路径覆盖空附件、附件尺寸不一致（64x64 vs 128x96）、
   render area 越界（200x96 > 128x96）、显式 color + 默认深度混用、cubemap 视图作附件，以及
   尚未 acquire 的默认帧缓冲（错误信息明确指向 V3-2）。
-- **V5 证据**：冒烟创建一个 6 项布局（binding 0 静态 UBO、1 2D、2 独立 sampler、3 深度、
-  4 cubemap、5 动态 UBO），随后创建 `pipeline layout`（引用该布局）与 `bind group`
-  （一个 buffer 同时供静态/动态 UBO，颜色/深度/cubemap 视图共用一个 sampler）；日志显示
-  `[INFO] Vulkan created bind group layout(smoke-bgl): 6 binding(s)`、
+- **V5 证据**：冒烟创建一个 7 项布局（binding 0 静态 UBO、1 2D、2 独立 sampler、3 深度、
+  4 cubemap、5 动态 UBO、6 独立采样纹理 `SampledImage2D`），随后创建 `pipeline layout`（引用该布局）
+  与 `bind group`（一个 buffer 同时供静态/动态 UBO，颜色/深度/cubemap 视图共用一个 sampler，
+  独立采样纹理只给 view）；日志显示
+  `[INFO] Vulkan created bind group layout(smoke-bgl): 7 binding(s)`、
   `[INFO] Vulkan created pipeline layout(smoke-pipeline-layout): 1 bind group layout(s)`、
-  `[INFO] Vulkan created bind group(smoke-bind-group): 6 binding(s), layout(smoke-bgl)`；
+  `[INFO] Vulkan created bind group(smoke-bind-group): 7 binding(s), layout(smoke-bgl)`；
   销毁顺序为 bind group → pipeline layout → 布局 → 资源，validation 无 VUID。拒绝路径覆盖
   重复 binding、空 visibility、纹理项上的动态偏移、缺项、未声明 binding、维度和 aspect 不匹配、
-  非 UNIFORM 缓冲区、越界/过小区间、比较采样器配颜色纹理、无效布局句柄共 12 条；另外单独验证
+  非 UNIFORM 缓冲区、越界/过小区间、比较采样器配颜色纹理、`SampledImage2D` 自带 sampler、
+  无效布局句柄共 13 条；另外单独验证
   了「深度纹理 + compare 采样器」这一合法组合。
 - **V5-3 证据**：冒烟用 `builtin-skybox` 顶点 shader（消费 location 0 的 `vec3`）与 `triangle`
   片段 shader（不采样描述符）创建两条完整管线：static 状态（cull back/CCW、depth write +
@@ -308,7 +310,7 @@ $env:ORCA_VULKAN_INIT_TEST_EXIT_AFTER_INIT = '1'
 | ID | 接口 | 状态 | 证据 | 现状 |
 |---|---|---|---|---|
 | I-22 | `create_bind_group_layout` | ✅ | `vulkan/vk_bind_group.cpp:123`；`rhi_validation.cpp:384` | 共享校验（binding 唯一、visibility 合法、动态偏移/min_binding_size 仅限 UBO）→ 设备每 set 数量上限检查 → `vk::DescriptorSetLayoutBinding`/`VkDescriptorSetLayout`；布局项缓存供 bind group 复用。空布局合法。 |
-| I-23 | `create_bind_group` | ✅ | `vk_bind_group.cpp:239` | 共享校验布局匹配、资源类型、buffer offset/size/`min_binding_size`、view 维度/aspect/格式、compare 采样器只能配深度视图；后端补 uniform offset 对齐；每个 bind group 独占 descriptor pool（`maxSets=1` + `FREE_DESCRIPTOR_SET_BIT`）并分配 1 个 descriptor set，`vkUpdateDescriptorSets` 写入 UBO/组合图像采样器/独立 sampler。 |
+| I-23 | `create_bind_group` | ✅ | `vk_bind_group.cpp:239` | 共享校验布局匹配、资源类型、buffer offset/size/`min_binding_size`、view 维度/aspect/格式、compare 采样器只能配深度视图；后端补 uniform offset 对齐；每个 bind group 独占 descriptor pool（`maxSets=1` + `FREE_DESCRIPTOR_SET_BIT`）并分配 1 个 descriptor set，`vkUpdateDescriptorSets` 写入 UBO / 组合图像采样器（`eCombinedImageSampler`）/ 独立 sampler（`eSampler`）/ 独立采样纹理（`SampledImage2D` ↔ `eSampledImage`，只写 imageView + imageLayout）。 |
 | I-24 | `create_pipeline_layout` | ✅ | `vk_bind_group.cpp:476` | 按 `PipelineLayoutDesc::bind_group_layouts` 顺序创建 `VkPipelineLayout`；校验句柄/后端 data 与 `maxBoundDescriptorSets`；空布局合法。`create_render_pipeline` 改为使用它（D-28）。 |
 | I-25 | `destroy_bind_group` | ✅ | `vk_bind_group.cpp:541` | `memdelete` 释放 pool（descriptor set 析构走 `vkFreeDescriptorSets`）与绑定的非拥有指针记录。 |
 | I-26 | `destroy_bind_group_layout` | ✅ | `vk_bind_group.cpp:549` | `memdelete`；调用方须先销毁引用它的 bind group/pipeline layout。 |
@@ -769,7 +771,9 @@ sRGB 交换链约定）；构建时由 `orca-shader-spirv` 目标用 `glslc` 编
     每个 bind group 独占一个 descriptor pool（`maxSets = 1` + `FREE_DESCRIPTOR_SET_BIT`）：
     `vk::raii::DescriptorSet` 析构会调用 `vkFreeDescriptorSets`，没有该 flag 会报
     `VUID-vkFreeDescriptorSets-descriptorPool-00312`（冒烟已实测）。组合图像采样器要求
-    texture view + sampler 同时存在；descriptor 的 imageLayout 取 `ShaderReadOnlyOptimal`
+    texture view + sampler 同时存在；`SampledImage2D` 是分离模型（`eSampledImage`，写入只填
+    imageView + imageLayout，sampler 为空），采样器来自同组的 `Sampler`（`eSampler`），entry
+    自带 sampler 会被共享校验拒绝；descriptor 的 imageLayout 取 `ShaderReadOnlyOptimal`
     （深度为 `DepthStencilReadOnlyOptimal`），但纹理仍可能被 render pass 切到附件布局，
     真正的采样 barrier 必须由 V6 在提交前按 `current_layout` 补齐。UniformBuffer 的
     `offset`（含动态偏移的基址）必须按 `minUniformBufferOffsetAlignment` 对齐；动态偏移已由

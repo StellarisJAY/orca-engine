@@ -91,6 +91,7 @@ void RenderingGBufferPass::init(const RenderPassContext &context)
     pipeline_desc.primitive.front_face = Primitive::FrontFace::CCW;
     pipeline_desc.primitive.topology = Primitive::Topology::TriangleList;
     pipeline_desc.depth_stencil.depth_compare = CompareFunction::LessEqual;
+    pipeline_desc.depth_stencil.format = Format::Depth32Float;
     pipeline_desc.depth_stencil.depth_write_enabled = true;
 
     pipeline = rendering_device->create_render_pipeline(pipeline_desc);
@@ -138,7 +139,7 @@ void RenderingGBufferPass::process(const RenderPassContext &context, const std::
     });
     pass_desc.depth_attachments.emplace_back(DepthAttachmentDesc{
         .view = depth_view,
-        .clear_depth = 0.0,
+        .clear_depth = 1.0,
     });
 
     auto render_pass = rendering_device->encoder_begin_render_pass(context.encoder, pass_desc);
@@ -148,7 +149,7 @@ void RenderingGBufferPass::process(const RenderPassContext &context, const std::
     uint32_t item_idx = 0;
     for (const auto &item : draw_items)
     {
-        // TODO 材质绑定
+        rendering_device->pass_set_bind_group(render_pass, 1, item.material->bind_group);
         // 按 stride 选择动态偏移
         const uint32_t dynamic_offset = item_idx * context.object_uniform_stride;
         rendering_device->pass_set_bind_group(render_pass, 0, context.frame_obj_bind_group, &dynamic_offset, 1);

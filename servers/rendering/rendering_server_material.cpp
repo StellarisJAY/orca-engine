@@ -53,7 +53,9 @@ RID RenderingServer::create_material_with_texture(const std::vector<RID> &textur
     uniform_buffer_desc.size = sizeof(MaterialUniforms);
     uniform_buffer_desc.usage = GPUBufferUsage::UNIFORM | GPUBufferUsage::COPY_DST;
     material_data.uniform_buffer = rendering_device->create_buffer(uniform_buffer_desc);
-
+    MaterialUniforms initial_uniforms;
+    initial_uniforms.albedo[0] = 1.0;
+    rendering_device->queue_write_buffer(material_data.uniform_buffer, 0, &initial_uniforms, sizeof(MaterialUniforms));
     // binding(0) uniform参数
     BindGroupEntry uniform_entry;
     uniform_entry.binding = 0;
@@ -91,7 +93,8 @@ RID RenderingServer::create_material_with_texture(const std::vector<RID> &textur
         BindGroupEntry texture_entry{
             .binding = slot + 2,
             .resource = BindingResource{
-                .type = BindingType::Texture2D,
+                // 材质 shader 用独立 texture2D + 共用 sampler（见 material_layout）。
+                .type = BindingType::SampledImage2D,
                 .texture_view = texture_view,
             },
         };
@@ -99,7 +102,10 @@ RID RenderingServer::create_material_with_texture(const std::vector<RID> &textur
         slot++;
     }
 
-    return storage.materials.create(MaterialData{});
+    desc.layout = material_layout;
+    material_data.bind_group = rendering_device->create_bind_group(desc);
+
+    return storage.materials.create(material_data);
 }
 
 void RenderingServer::set_material_albedo(RID mat, const Color &color)

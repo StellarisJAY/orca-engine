@@ -103,6 +103,28 @@ namespace
                 return fail(error, prefix + "a comparison sampler requires a depth format");
             break;
         }
+        case BindingType::SampledImage2D:
+        {
+            if (!resource.has_view)
+                return fail(error, prefix + "a SampledImage2D binding requires a texture view");
+            // 独立采样纹理与组合图像采样器的区别就在这里：采样器必须来自同一 bind group
+            // 里的 Sampler 绑定，而不是本 entry 自己带。带了反而说明调用方把两套模型混用了。
+            if (resource.has_sampler)
+                return fail(error, prefix + "a SampledImage2D binding must not carry a sampler "
+                                       "(declare a separate Sampler binding instead)");
+            if (resource.has_buffer)
+                return fail(error, prefix + "a SampledImage2D binding must not carry a buffer");
+            if (resource.view_dim != TextureViewDimension::Texture2D)
+                return fail(error, prefix + "a SampledImage2D binding requires a 2D view");
+            if (resource.view_aspect != TextureAspect::Color)
+                return fail(error, prefix + "a SampledImage2D binding requires the Color aspect");
+            if (rhi_format_is_depth(resource.view_format))
+                return fail(error, prefix + "a SampledImage2D binding cannot use a depth format");
+
+            // 注意：比较采样器与独立采样纹理的配对关系跨 binding，单 entry 校验无法判断；
+            // 深度纹理请改用 combined 的 DepthTexture，或在绘制路径按纹理格式补齐校验。
+            break;
+        }
         case BindingType::Sampler:
         {
             if (!resource.has_sampler)
@@ -401,6 +423,7 @@ bool rhi_validate_bind_group_layout_desc(const BindGroupLayoutDesc &desc, std::s
         case BindingType::TextureCube:
         case BindingType::DepthTexture:
         case BindingType::Sampler:
+        case BindingType::SampledImage2D:
             if (entry.has_dynamic_offset)
                 return fail(error, prefix + "has_dynamic_offset is only valid for UniformBuffer");
             if (entry.min_binding_size != 0)

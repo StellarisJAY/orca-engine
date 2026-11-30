@@ -22,206 +22,6 @@ void RenderingServer::destroy_singletone()
     }
 }
 
-bool RenderingServer::init()
-{
-    auto rendering_device = RenderingDeviceRefactor::get_singleton();
-    default_material = storage.materials.create(MaterialData{});
-
-    // 创建帧全局uniform buffer
-    GPUBufferDesc frame_uniforms_desc;
-    frame_uniforms_desc.label = "frame_uniforms";
-    frame_uniforms_desc.size = sizeof(FrameUniforms);
-    frame_uniforms_desc.usage = GPUBufferUsage::COPY_DST | GPUBufferUsage::UNIFORM;
-    frame_uniform_buffer = rendering_device->create_buffer(frame_uniforms_desc);
-    if (!frame_uniform_buffer.is_valid())
-    {
-        std::printf("[ERROR] RenderingServer::init: failed to create frame_uniform_buffer\n");
-        return false;
-    }
-
-    // 创建物体uniform buffer，dynamic offsets。
-    //
-    // 注意两处硬限制（之前直接用 1024 * sizeof(ObjectUniforms) = 128 KiB 导致创建失败）：
-    //   1. 带 UNIFORM 用途的 VkBuffer 大小不能超过 maxUniformBufferRange
-    //      （VUID-VkBufferCreateInfo-size-*；NVIDIA 上是 64 KiB，部分设备只有 16 KiB）；
-    //   2. 动态偏移必须按 minUniformBufferOffsetAlignment 对齐。
-    // 因此跨度按对齐向上取整，容量按设备上限计算，而不是硬编码物体数量。
-    const uint64_t uniform_alignment =
-        std::max<uint64_t>(1, rendering_device->get_min_uniform_buffer_offset_alignment());
-    const uint64_t uniform_range = rendering_device->get_max_uniform_buffer_range();
-    object_uniform_stride = static_cast<uint32_t>(
-        (sizeof(ObjectUniforms) + uniform_alignment - 1) / uniform_alignment * uniform_alignment);
-    max_object_count = static_cast<uint32_t>(
-        std::min<uint64_t>(1024, uniform_range / object_uniform_stride));
-    if (max_object_count == 0)
-    {
-        std::printf("[ERROR] RenderingServer::init: ObjectUniforms(%zu B, stride %u B) does not fit "
-                    "maxUniformBufferRange(%llu B)\n",
-                    sizeof(ObjectUniforms), object_uniform_stride,
-                    static_cast<unsigned long long>(uniform_range));
-        return false;
-    }
-
-    GPUBufferDesc objects_uniforms_desc;
-    objects_uniforms_desc.label = "objects_uniforms";
-    objects_uniforms_desc.size = static_cast<uint64_t>(object_uniform_stride) * max_object_count;
-    objects_uniforms_desc.usage = GPUBufferUsage::COPY_DST | GPUBufferUsage::UNIFORM;
-    objects_uniform_buffer = rendering_device->create_buffer(objects_uniforms_desc);
-    if (!objects_uniform_buffer.is_valid())
-    {
-        std::printf("[ERROR] RenderingServer::init: failed to create objects_uniform_buffer\n");
-        return false;
-    }
-
-    // bindGroup layout： 帧全局uniform和物体uniforms
-    BindGroupLayoutDesc group0_desc;
-    group0_desc.label = "frame&objects";
-    // binding(0) 帧全局uniforms
-    group0_desc.entries.emplace_back(BindGroupLayoutEntry{
-        .binding = 0,
-        .visibility = ShaderStage::VERTEX | ShaderStage::FRAGMENT,
-        .type = BindingType::UniformBuffer,
-    });
-    // binding(1) 物体uniforms
-    group0_desc.entries.emplace_back(BindGroupLayoutEntry{
-        .binding = 1,
-        .visibility = ShaderStage::VERTEX | ShaderStage::FRAGMENT,
-        .type = BindingType::UniformBuffer,
-        .name = "object",
-        .min_binding_size = 0,
-        .has_dynamic_offset = true,
-    });
-    frame_objects_layout = rendering_device->create_bind_group_layout(group0_desc);
-
-    // bindGroup layout：材质和纹理
-    BindGroupLayoutDesc group1_desc;
-    group1_desc.label = "material";
-    // binding(0) 材质uniforms
-    group1_desc.entries.emplace_back(BindGroupLayoutEntry{
-        .binding = 0,
-        .visibility = ShaderStage::FRAGMENT,
-        .type = BindingType::UniformBuffer,
-    });
-    // binding(1) 材质纹理sampler
-    group1_desc.entries.emplace_back(BindGroupLayoutEntry{
-        .binding = 1,
-        .visibility = ShaderStage::FRAGMENT,
-        .type = BindingType::Sampler,
-    });
-    // binding(2~8) 材质纹理槽
-    for (uint32_t slot = 0; slot < 6; slot++)
-    {
-        group1_desc.entries.emplace_back(BindGroupLayoutEntry{
-            .binding = slot + 2,
-            .visibility = ShaderStage::FRAGMENT,
-            .type = BindingType::Texture2D,
-        });
-    }
-    material_layout = rendering_device->create_bind_group_layout(group1_desc);
-
-    // TODO
-    // bindGroup layout：灯光
-
-    // 物体uniform buffer绑定组
-    BindGroupDesc frame_obj_bg_desc;
-    frame_obj_bg_desc.label = "objects";
-    frame_obj_bg_desc.layout = frame_objects_layout;
-    frame_obj_bg_desc.entries.emplace_back(BindGroupEntry{
-        .binding = 0,
-        .resource = BindingResource{
-            .type = BindingType::UniformBuffer,
-            .buffer = frame_uniform_buffer,
-            .size = sizeof(FrameUniforms),
-        }});
-    frame_obj_bg_desc.entries.emplace_back(BindGroupEntry{
-        .binding = 1,
-        .resource = BindingResource{
-            .type = BindingType::UniformBuffer,
-            .buffer = objects_uniform_buffer,
-            // 动态 UBO 的 descriptor range 是"单个物体"的字节数，动态偏移负责
-            // 指向具体物体。若这里填整块 buffer 大小，range 会超过
-            // maxUniformBufferRange（VUID-VkDescriptorBufferInfo-range-00330）。
-            .size = sizeof(ObjectUniforms),
-        }});
-    frame_obj_bind_group = rendering_device->create_bind_group(frame_obj_bg_desc);
-    if (!frame_obj_bind_group.is_valid())
-    {
-        std::printf("[ERROR] RenderingServer::init: failed to create frame_obj_bind_group\n");
-        return false;
-    }
-
-    uint32_t scr_width, scr_height;
-    rendering_device->get_swapchain_size(scr_width, scr_height);
-
-    // g-buffer Position
-    g_position = rendering_device->create_texture(TextureDescRefactor{
-        .dim = TextureDimension::Texture2D,
-        .format = Format::RGBA16Float,
-        .width = scr_width,
-        .height = scr_height,
-        .usage = TextureUsage::RENDER_ATTACHMENT | TextureUsage::TEXTURE_BINDING,
-    });
-    g_position_view = rendering_device->create_texture_view(g_position, TextureViewDesc{
-                                                                            .dim = TextureViewDimension::Texture2D,
-                                                                            .aspect = TextureAspect::Color,
-                                                                        });
-
-    // g-buffer Normal
-    g_normal = rendering_device->create_texture(TextureDescRefactor{
-        .dim = TextureDimension::Texture2D,
-        .format = Format::RGBA16Float,
-        .width = scr_width,
-        .height = scr_height,
-        .usage = TextureUsage::RENDER_ATTACHMENT | TextureUsage::TEXTURE_BINDING,
-    });
-    g_normal_view = rendering_device->create_texture_view(g_normal, TextureViewDesc{
-                                                                        .dim = TextureViewDimension::Texture2D,
-                                                                        .aspect = TextureAspect::Color,
-                                                                    });
-
-    // g-buffer Metallic Roughness
-    g_metallic_roughness = rendering_device->create_texture(TextureDescRefactor{
-        .dim = TextureDimension::Texture2D,
-        .format = Format::RG8Unorm,
-        .width = scr_width,
-        .height = scr_height,
-        .usage = TextureUsage::RENDER_ATTACHMENT | TextureUsage::TEXTURE_BINDING,
-    });
-    g_metallic_roughness_view = rendering_device->create_texture_view(g_metallic_roughness, TextureViewDesc{
-                                                                                                .dim = TextureViewDimension::Texture2D,
-                                                                                                .aspect = TextureAspect::Color,
-                                                                                            });
-
-    g_albedo = rendering_device->create_texture(TextureDescRefactor{
-        .dim = TextureDimension::Texture2D,
-        .format = Format::RGBA8Unorm,
-        .width = scr_width,
-        .height = scr_height,
-        .usage = TextureUsage::RENDER_ATTACHMENT | TextureUsage::TEXTURE_BINDING,
-    });
-    g_albedo_view = rendering_device->create_texture_view(g_albedo, TextureViewDesc{
-                                                                        .dim = TextureViewDimension::Texture2D,
-                                                                        .aspect = TextureAspect::Color,
-                                                                    });
-
-    RenderPassContext context;
-    context.frame_obj_bind_group = frame_obj_bind_group;
-    context.frame_uniform_buffer = frame_uniform_buffer;
-    context.frame_objects_layout = frame_objects_layout;
-    context.objects_uniform_buffer = objects_uniform_buffer;
-    context.material_layout = material_layout;
-    context.g_position = g_position_view;
-    context.g_normal = g_normal_view;
-    context.g_metallic_roughness = g_metallic_roughness_view;
-
-    main_pass = memnew(RenderingMainPass);
-    main_pass->init(context);
-
-    gbuffer_pass = memnew(RenderingGBufferPass);
-    gbuffer_pass->init(context);
-    return true;
-}
-
 void RenderingServer::destroy()
 {
     auto rendering_device = RenderingDeviceRefactor::get_singleton();
@@ -239,6 +39,10 @@ void RenderingServer::destroy()
         memdelete(gbuffer_pass);
     }
 
+    rendering_device->destroy_bind_group(gbuffer_bind_group);
+    rendering_device->destroy_bind_group_layout(gbuffer_bg_layout);
+    // 采样器最后销毁：gbuffer bind group 的 descriptor 持有它的非拥有指针。
+    rendering_device->destroy_sampler(gbuffer_sampler);
     rendering_device->destroy_texture_view(g_position_view);
     rendering_device->destroy_texture_view(g_normal_view);
     rendering_device->destroy_texture_view(g_metallic_roughness_view);
@@ -496,20 +300,20 @@ void RenderingServer::draw()
         for (const Surface &surface : mesh_data->surfaces)
         {
             // TODO 暂时不实现材质
-            // MaterialData *material_data = storage.materials.get_data(surface.material);
+            MaterialData *material_data = storage.materials.get_data(surface.material);
             // 没有绑定材质，用回退材质或默认材质
-            // if (material_data == nullptr)
-            // {
-            //     material_data = storage.materials.get_data(instance->override_material == 0 ? default_material : instance->override_material);
-            // }
-            // if (material_data == nullptr)
-            // {
-            //     std::printf("[WARN] drawing surface without a valid material\n");
-            //     continue;
-            // }
+            if (material_data == nullptr)
+            {
+                material_data = storage.materials.get_data(instance->override_material == 0 ? default_material : instance->override_material);
+            }
+            if (material_data == nullptr)
+            {
+                std::printf("[WARN] drawing surface without a valid material\n");
+                continue;
+            }
             DrawItem item;
             item.surface = surface.surface;
-            // item.material = material_data;
+            item.material = material_data;
             item.transform = instance->transfrom;
             item.index_count = surface.index_count;
             item.vertex_buffer = surface.vertex_buffer;
@@ -529,11 +333,12 @@ void RenderingServer::draw()
     frame_uniforms.camera_position[1] = camera_data->transform.origin.y;
     frame_uniforms.camera_position[2] = camera_data->transform.origin.z;
     frame_uniforms.camera_position[3] = 1;
+    // 屏幕大小
+    uint32_t swp_w, swp_h;
+    rendering_device->get_swapchain_size(swp_w, swp_h);
+    frame_uniforms.screen_size[0] = swp_w;
+    frame_uniforms.screen_size[1] = swp_h;
     // TODO 环境光颜色和强度
-    // real_t ambient_color[3];
-    // env_data->ambient_color.normalize_rgb(ambient_color);
-    // memcpy(frame_uniforms.ambient_color_strength, ambient_color, 3);
-    // frame_uniforms.ambient_color_strength[3] = env_data->ambient_strength;
     // TODO 灯光uniforms
 
     // 写入frame uniform buffer
@@ -575,6 +380,8 @@ void RenderingServer::draw()
         .frame_obj_bind_group = frame_obj_bind_group,
         .frame_objects_layout = frame_objects_layout,
         .material_layout = material_layout,
+        .gbuffer_bind_group = gbuffer_bind_group,
+        .gbuffer_bg_layout = gbuffer_bg_layout,
         .g_position = g_position_view,
         .g_normal = g_normal_view,
         .g_metallic_roughness = g_metallic_roughness_view,
