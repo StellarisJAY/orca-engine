@@ -5,6 +5,7 @@
 add_library(orca-rendering STATIC
     rendering_device_refactor.cpp
     rendering_server.cpp
+    rendering_server_init.cpp
     rendering_server_mesh.cpp
     rendering_server_texture.cpp
     rendering_server_material.cpp

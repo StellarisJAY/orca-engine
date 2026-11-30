@@ -108,6 +108,10 @@ public:
     static RenderingServer *get_singleton() { return singleton; }
 
     bool init();
+    bool init_default_resources();
+    bool init_gbuffer_resources();
+    bool init_frame_object_uniforms();
+
     void destroy();
 
     // 场景资源
