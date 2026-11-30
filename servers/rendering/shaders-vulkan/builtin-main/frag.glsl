@@ -1,10 +1,5 @@
 #version 450
 
-layout(location = 0) in VertexOut {
-    vec3 world_position;
-    vec2 uv;
-} vertex_out;
-
 // 帧全局uniforms
 layout(std140, set=0, binding=0) uniform FrameUniforms {
     mat4 view;
@@ -32,5 +27,5 @@ void main()
     float roughness = metallic_roughness.g;
     vec3 albedo = texture(sampler2D(gbuffer_albedo, gbuffer_sampler), uv).rgb;
     // TODO fragment shader
-    frag_color = vec4(albedo,1.0);
+    frag_color = vec4(normal,1.0);
 }

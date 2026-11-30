@@ -24,26 +24,6 @@ namespace
             .shader_location = 0,
             .offset = 0,
             .format = VertexFormat::Float32x3});
-        // vec3 normal
-        vertex_layout.attributes.emplace_back(BufferLayout::Attribute{
-            .shader_location = 1,
-            .offset = sizeof(float) * 3,
-            .format = VertexFormat::Float32x3});
-        // vec2 uv
-        vertex_layout.attributes.emplace_back(BufferLayout::Attribute{
-            .shader_location = 2,
-            .offset = sizeof(float) * 6,
-            .format = VertexFormat::Float32x2});
-        // vec3 tangent
-        vertex_layout.attributes.emplace_back(BufferLayout::Attribute{
-            .shader_location = 3,
-            .offset = sizeof(float) * 8,
-            .format = VertexFormat::Float32x3});
-        // vec3 bitangent
-        vertex_layout.attributes.emplace_back(BufferLayout::Attribute{
-            .shader_location = 4,
-            .offset = sizeof(float) * 11,
-            .format = VertexFormat::Float32x3});
 
         ShaderModuleDesc vertex_desc;
         vertex_desc.type = ShaderType::VERTEX;
