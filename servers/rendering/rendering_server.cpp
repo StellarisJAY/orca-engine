@@ -25,7 +25,6 @@ void RenderingServer::destroy_singletone()
 bool RenderingServer::init()
 {
     auto rendering_device = RenderingDeviceRefactor::get_singleton();
-    default_material = storage.materials.create(MaterialData{});
 
     // 创建帧全局uniform buffer
     GPUBufferDesc frame_uniforms_desc;
@@ -113,14 +112,14 @@ bool RenderingServer::init()
     // 用 SampledImage2D（Vulkan SAMPLED_IMAGE）而不是组合的 Texture2D：材质 shader 按
     // `uniform texture2D` + `sampler2D(texture, material_sampler)` 的分离写法采样，
     // 采样器统一由 binding(1) 的 Sampler 提供。
-    for (uint32_t slot = 0; slot < 6; slot++)
-    {
-        group1_desc.entries.emplace_back(BindGroupLayoutEntry{
-            .binding = slot + 2,
-            .visibility = ShaderStage::FRAGMENT,
-            .type = BindingType::SampledImage2D,
-        });
-    }
+    // for (uint32_t slot = 0; slot < 6; slot++)
+    // {
+    //     group1_desc.entries.emplace_back(BindGroupLayoutEntry{
+    //         .binding = slot + 2,
+    //         .visibility = ShaderStage::FRAGMENT,
+    //         .type = BindingType::SampledImage2D,
+    //     });
+    // }
     material_layout = rendering_device->create_bind_group_layout(group1_desc);
 
     // TODO
@@ -298,6 +297,12 @@ bool RenderingServer::init()
 
     gbuffer_pass = memnew(RenderingGBufferPass);
     gbuffer_pass->init(context);
+
+    default_material = create_material_with_texture({});
+    set_material_albedo(default_material, Color{200, 200, 200});
+    set_material_metallic(default_material, 0.0);
+    set_material_roughness(default_material, 0.5);
+    
     return true;
 }
 
@@ -579,20 +584,20 @@ void RenderingServer::draw()
         for (const Surface &surface : mesh_data->surfaces)
         {
             // TODO 暂时不实现材质
-            // MaterialData *material_data = storage.materials.get_data(surface.material);
+            MaterialData *material_data = storage.materials.get_data(surface.material);
             // 没有绑定材质，用回退材质或默认材质
-            // if (material_data == nullptr)
-            // {
-            //     material_data = storage.materials.get_data(instance->override_material == 0 ? default_material : instance->override_material);
-            // }
-            // if (material_data == nullptr)
-            // {
-            //     std::printf("[WARN] drawing surface without a valid material\n");
-            //     continue;
-            // }
+            if (material_data == nullptr)
+            {
+                material_data = storage.materials.get_data(instance->override_material == 0 ? default_material : instance->override_material);
+            }
+            if (material_data == nullptr)
+            {
+                std::printf("[WARN] drawing surface without a valid material\n");
+                continue;
+            }
             DrawItem item;
             item.surface = surface.surface;
-            // item.material = material_data;
+            item.material = material_data;
             item.transform = instance->transfrom;
             item.index_count = surface.index_count;
             item.vertex_buffer = surface.vertex_buffer;
@@ -666,7 +671,7 @@ void RenderingServer::draw()
         .g_metallic_roughness = g_metallic_roughness_view,
         .g_albedo = g_albedo_view,
     };
-    // gbuffer_pass->process(context, draw_items, nullptr);
+    gbuffer_pass->process(context, draw_items, nullptr);
     main_pass->process(context, draw_items, nullptr);
 
     const auto command_buffer = rendering_device->encoder_finish(encoder);
