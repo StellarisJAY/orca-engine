@@ -17,13 +17,13 @@ void MeshInstance3D::upload_if_needed()
 
     // 材质/贴图上传是幂等的，每次进树都可以确保一次（共享 Mesh 被多个实例引用时，
     // 不同实例可能注入不同材质）。
-    // for (const Mesh::Surface &surface : mesh->get_surfaces())
-    // {
-    //     if (surface.material.is_valid())
-    //     {
-    //         ensure_material(surface.material);
-    //     }
-    // }
+    for (const Mesh::Surface &surface : mesh->get_surfaces())
+    {
+        if (surface.material.is_valid())
+        {
+            ensure_material(surface.material);
+        }
+    }
 
     // surface 只能追加一次：同一个 Mesh 被多个 MeshInstance3D 引用时，
     // 第二个实例不能再次 add_mesh_surface，否则会出现重复面/过绘。
@@ -60,6 +60,30 @@ void MeshInstance3D::ensure_surfaces()
 
 void MeshInstance3D::ensure_material(Ref<StandardMaterial> material)
 {
+    auto rendering_server = RenderingServer::get_singleton();
+    std::vector<RID> texture_slots;
+    for (auto texture : material->get_texture_slots())
+    {
+        if(texture.is_null())
+        {
+            texture_slots.push_back(0);
+            continue;
+        }
+        if (texture->get_rid() == 0)
+        {
+            const RID rid = rendering_server->create_texture_2d(texture->get_width(), texture->get_height(), texture->get_channels(), texture->is_srgb());
+            texture->set_rid(rid);
+            rendering_server->write_texture(rid, 0, 0, 0, texture->get_width(), texture->get_height(), texture->get_pixels());
+            rendering_server->set_texture_sampler(rid, texture->is_repeat(), texture->is_linear_filter());
+        }
+        texture_slots.push_back(texture->get_rid());
+    }
+
+    if(material->get_rid() == 0)
+    {
+        RID mat = rendering_server->create_material_with_texture(texture_slots);
+        material->set_rid(mat);
+    }
 }
 
 void MeshInstance3D::ensure_texture(Ref<StandardMaterial> material)

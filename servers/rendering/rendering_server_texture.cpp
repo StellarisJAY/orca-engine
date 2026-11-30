@@ -6,7 +6,7 @@ namespace
     {
         if (srgb)
             return Format::RGBA8UnormSrgb;
-        else if (channels == 4)
+        else if (channels == 4 || channels == 3)
             return Format::RGBA8Unorm;
         else if (channels == 1)
             return Format::R8Unorm;
@@ -140,6 +140,8 @@ void RenderingServer::write_texture(RID texture, uint8_t layer, uint32_t x, uint
     desc.data = pixels.data();
 
     auto rendering_device = RenderingDeviceRefactor::get_singleton();
+    // TODO 三通道转四通道
+    
     rendering_device->queue_write_texture(texture_data->handle, desc);
 }
 

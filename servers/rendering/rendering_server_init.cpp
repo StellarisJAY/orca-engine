@@ -27,14 +27,14 @@ bool RenderingServer::init()
     // 用 SampledImage2D（Vulkan SAMPLED_IMAGE）而不是组合的 Texture2D：材质 shader 按
     // `uniform texture2D` + `sampler2D(texture, material_sampler)` 的分离写法采样，
     // 采样器统一由 binding(1) 的 Sampler 提供。
-    // for (uint32_t slot = 0; slot < 6; slot++)
-    // {
-    //     group1_desc.entries.emplace_back(BindGroupLayoutEntry{
-    //         .binding = slot + 2,
-    //         .visibility = ShaderStage::FRAGMENT,
-    //         .type = BindingType::SampledImage2D,
-    //     });
-    // }
+    for (uint32_t slot = 0; slot < 6; slot++)
+    {
+        group1_desc.entries.emplace_back(BindGroupLayoutEntry{
+            .binding = slot + 2,
+            .visibility = ShaderStage::FRAGMENT,
+            .type = BindingType::SampledImage2D,
+        });
+    }
     material_layout = rendering_device->create_bind_group_layout(group1_desc);
 
     if (!init_frame_object_uniforms())
@@ -72,6 +72,7 @@ bool RenderingServer::init()
 /// @return
 bool RenderingServer::init_default_resources()
 {
+    
     // 创建默认材质，纯白，0.5粗糙度，非金属，没有贴图纹理
     default_material = create_material_with_texture({});
     set_material_albedo(default_material, Color{255, 255, 255});
