@@ -46,6 +46,10 @@ namespace
     ///
     /// 动态 uniform buffer 必须用 eUniformBufferDynamic：它允许 vkCmdBindDescriptorSets
     /// 的 dynamicOffset 在寄存器里切换，而不必为每个 draw 重建 descriptor set。
+    ///
+    /// 纹理有两种模型：combined（view + sampler 同一次写入）和分离（SampledImage2D +
+    /// Sampler 分别对应 eSampledImage / eSampler）。GLSL 里前者声明为 sampler2D，
+    /// 后者声明为 texture2D 并用 sampler2D(texture, sampler) 组合。
     vk::DescriptorType get_vk_descriptor_type(BindingType type, bool has_dynamic_offset)
     {
         switch (type)
@@ -57,6 +61,8 @@ namespace
         case BindingType::TextureCube:
         case BindingType::DepthTexture:
             return vk::DescriptorType::eCombinedImageSampler;
+        case BindingType::SampledImage2D:
+            return vk::DescriptorType::eSampledImage;
         case BindingType::Sampler:
             return vk::DescriptorType::eSampler;
         default:
@@ -66,10 +72,10 @@ namespace
 
     /// @brief 采样 descriptor 使用的 image layout。
     ///
-    /// 与 vk_image_resting_layout 一致：颜色纹理在 shader 里采样时是
-    /// eShaderReadOnlyOptimal，深度纹理是 eDepthStencilReadOnlyOptimal。纹理在
-    /// 绑定后仍可能被 render pass 切到附件布局；真正的 barrier 由 draw 路径（V6）
-    /// 在提交前按 VkTextureHandleData::current_layout 补齐。
+    /// 与 vk_image_resting_layout 一致：颜色纹理（组合的 Texture2D/TextureCube 与分离的
+    /// SampledImage2D）在 shader 里采样时是 eShaderReadOnlyOptimal，深度纹理是
+    /// eDepthStencilReadOnlyOptimal。纹理在绑定后仍可能被 render pass 切到附件布局；
+    /// 真正的 barrier 由 draw 路径（V6）在提交前按 VkTextureHandleData::current_layout 补齐。
     vk::ImageLayout get_vk_binding_image_layout(BindingType type)
     {
         return type == BindingType::DepthTexture ? vk::ImageLayout::eDepthStencilReadOnlyOptimal
@@ -150,6 +156,7 @@ BindGroupLayoutHandle VkRenderingDevice::create_bind_group_layout(const BindGrou
         case BindingType::Texture2D:
         case BindingType::TextureCube:
         case BindingType::DepthTexture:
+        case BindingType::SampledImage2D:
             ++sampled_image_count;
             break;
         case BindingType::Sampler:
@@ -408,8 +415,9 @@ BindGroupHandle VkRenderingDevice::create_bind_group(const BindGroupDesc &desc)
                 source.is_buffer = true;
                 buffer_infos.emplace_back(*binding.buffer->buffer, binding.offset, binding.size);
             }
-            else
+            else if (binding.type == BindingType::Sampler)
             {
+                // 独立采样器：只写 sampler，imageView/imageLayout 保持默认（eSampler 忽略它们）。
                 if (binding.sampler == nullptr)
                 {
                     std::printf("[ERROR] Vulkan create_bind_group(%s): binding %u has no sampler\n",
@@ -418,24 +426,47 @@ BindGroupHandle VkRenderingDevice::create_bind_group(const BindGroupDesc &desc)
                     return {};
                 }
                 source.info_index = image_infos.size();
-                if (binding.type == BindingType::Sampler)
+                vk::DescriptorImageInfo image_info;
+                image_info.setSampler(*binding.sampler->sampler);
+                image_infos.push_back(image_info);
+            }
+            else if (binding.type == BindingType::SampledImage2D)
+            {
+                // 独立采样纹理：只写 imageView + imageLayout。eSampledImage 的 sampler
+                // 必须为空，采样器由同一 bind group 的 Sampler 绑定提供。
+                if (binding.view == nullptr)
                 {
-                    vk::DescriptorImageInfo image_info;
-                    image_info.setSampler(*binding.sampler->sampler);
-                    image_infos.push_back(image_info);
+                    std::printf("[ERROR] Vulkan create_bind_group(%s): binding %u has no texture view\n",
+                                desc.label.c_str(), binding.binding);
+                    memdelete(data);
+                    return {};
                 }
-                else
+                source.info_index = image_infos.size();
+                vk::DescriptorImageInfo image_info;
+                image_info.setImageView(*binding.view->image_view);
+                image_info.setImageLayout(binding.image_layout);
+                image_infos.push_back(image_info);
+            }
+            else
+            {
+                // 组合图像采样器：view 与 sampler 必须在同一次写入里提供。
+                if (binding.view == nullptr)
                 {
-                    if (binding.view == nullptr)
-                    {
-                        std::printf("[ERROR] Vulkan create_bind_group(%s): binding %u has no texture view\n",
-                                    desc.label.c_str(), binding.binding);
-                        memdelete(data);
-                        return {};
-                    }
-                    image_infos.emplace_back(*binding.sampler->sampler, *binding.view->image_view,
-                                             binding.image_layout);
+                    std::printf("[ERROR] Vulkan create_bind_group(%s): binding %u has no texture view\n",
+                                desc.label.c_str(), binding.binding);
+                    memdelete(data);
+                    return {};
                 }
+                if (binding.sampler == nullptr)
+                {
+                    std::printf("[ERROR] Vulkan create_bind_group(%s): binding %u has no sampler\n",
+                                desc.label.c_str(), binding.binding);
+                    memdelete(data);
+                    return {};
+                }
+                source.info_index = image_infos.size();
+                image_infos.emplace_back(*binding.sampler->sampler, *binding.view->image_view,
+                                         binding.image_layout);
             }
             write_sources.push_back(source);
         }

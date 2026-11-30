@@ -411,6 +411,20 @@ TEST_CASE("RHI validation: bind group layout desc")
     min_size_sampler.entries[2].min_binding_size = 16;
     CHECK_FALSE(rhi_validate_bind_group_layout_desc(min_size_sampler, error));
 
+    // SampledImage2D（独立采样纹理）与其它非 UBO 类型一样不接受动态偏移/min_binding_size
+    BindGroupLayoutDesc sampled_layout = layout;
+    BindGroupLayoutEntry sampled_image;
+    sampled_image.binding = 3;
+    sampled_image.type = BindingType::SampledImage2D;
+    sampled_layout.entries.push_back(sampled_image);
+    CHECK(rhi_validate_bind_group_layout_desc(sampled_layout, error));
+
+    sampled_layout.entries[3].has_dynamic_offset = true;
+    CHECK_FALSE(rhi_validate_bind_group_layout_desc(sampled_layout, error));
+    sampled_layout.entries[3].has_dynamic_offset = false;
+    sampled_layout.entries[3].min_binding_size = 16;
+    CHECK_FALSE(rhi_validate_bind_group_layout_desc(sampled_layout, error));
+
     // 空布局合法（对应空绑定组）
     CHECK(rhi_validate_bind_group_layout_desc(BindGroupLayoutDesc{}, error));
 }
@@ -593,6 +607,64 @@ TEST_CASE("RHI validation: bind group desc")
     CHECK(rhi_resolve_bind_group_desc(depth_layout, entries, resolved, error));
     entries[0].resource.view_aspect = TextureAspect::Color;
     CHECK_FALSE(rhi_resolve_bind_group_desc(depth_layout, entries, resolved, error));
+
+    // 独立采样纹理（Vulkan SAMPLED_IMAGE + SAMPLER）：sampler 与 texture 分属不同
+    // binding，对应 GLSL `uniform sampler` + `uniform texture2D` + sampler2D(tex, samp)。
+    RhiBindGroupLayoutInfo separate_layout;
+    RhiBindGroupLayoutEntry separate_sampler_entry;
+    separate_sampler_entry.binding = 0;
+    separate_sampler_entry.type = BindingType::Sampler;
+    separate_layout.entries.push_back(separate_sampler_entry);
+    RhiBindGroupLayoutEntry separate_image_entry;
+    separate_image_entry.binding = 1;
+    separate_image_entry.type = BindingType::SampledImage2D;
+    separate_layout.entries.push_back(separate_image_entry);
+
+    RhiBindGroupEntryInfo separate_image = make_texture_binding(
+        1, BindingType::SampledImage2D, TextureViewDimension::Texture2D, TextureAspect::Color,
+        Format::RGBA8Unorm);
+    separate_image.resource.has_sampler = false; // 采样器由 binding 0 提供
+    entries = {make_sampler_binding(0), separate_image};
+    CHECK(rhi_resolve_bind_group_desc(separate_layout, entries, resolved, error));
+    REQUIRE(resolved.size() == 2);
+    CHECK(resolved[1].type == BindingType::SampledImage2D);
+
+    // 独立模型下 texture entry 自己带 sampler 属于混用两套模型，必须拒绝
+    separate_image.resource.has_sampler = true;
+    entries = {make_sampler_binding(0), separate_image};
+    CHECK_FALSE(rhi_resolve_bind_group_desc(separate_layout, entries, resolved, error));
+    CHECK(error.find("must not carry a sampler") != std::string::npos);
+
+    // 缺 view
+    separate_image = make_texture_binding(1, BindingType::SampledImage2D,
+                                          TextureViewDimension::Texture2D, TextureAspect::Color,
+                                          Format::RGBA8Unorm);
+    separate_image.resource.has_sampler = false;
+    separate_image.resource.has_view = false;
+    entries = {make_sampler_binding(0), separate_image};
+    CHECK_FALSE(rhi_resolve_bind_group_desc(separate_layout, entries, resolved, error));
+
+    // 维度 / aspect / 格式：与 combined 的 Texture2D 规则一致（2D + Color + 非深度）
+    separate_image = make_texture_binding(1, BindingType::SampledImage2D,
+                                          TextureViewDimension::Cube, TextureAspect::Color,
+                                          Format::RGBA8Unorm);
+    separate_image.resource.has_sampler = false;
+    entries = {make_sampler_binding(0), separate_image};
+    CHECK_FALSE(rhi_resolve_bind_group_desc(separate_layout, entries, resolved, error));
+
+    separate_image = make_texture_binding(1, BindingType::SampledImage2D,
+                                          TextureViewDimension::Texture2D, TextureAspect::DepthOnly,
+                                          Format::Depth32Float);
+    separate_image.resource.has_sampler = false;
+    entries = {make_sampler_binding(0), separate_image};
+    CHECK_FALSE(rhi_resolve_bind_group_desc(separate_layout, entries, resolved, error));
+
+    separate_image = make_texture_binding(1, BindingType::SampledImage2D,
+                                          TextureViewDimension::Texture2D, TextureAspect::Color,
+                                          Format::Depth32Float);
+    separate_image.resource.has_sampler = false;
+    entries = {make_sampler_binding(0), separate_image};
+    CHECK_FALSE(rhi_resolve_bind_group_desc(separate_layout, entries, resolved, error));
 }
 
 TEST_CASE("RHI validation: pipeline layout desc")

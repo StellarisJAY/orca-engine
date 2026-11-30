@@ -357,11 +357,18 @@ public:
 enum class BindingType
 {
     UniformBuffer,
+    /// @brief 组合图像采样器：view + sampler 在同一个 binding（GLSL sampler2D）
     Texture2D,
+    /// @brief 组合图像采样器：cubemap 视图（GLSL samplerCube）
     TextureCube,
-    /// @brief 深度纹理（阴影贴图），在 GLSL 中声明为 sampler2D
+    /// @brief 深度纹理（阴影贴图），组合图像采样器，在 GLSL 中声明为 sampler2D
     DepthTexture,
+    /// @brief 独立采样器（Vulkan SAMPLER）：只提供 sampler，配合 SampledImage2D 使用
     Sampler,
+    /// @brief 独立采样纹理（Vulkan SAMPLED_IMAGE）：只提供 texture_view，采样器由
+    ///        Sampler 绑定提供。对应 GLSL `uniform texture2D` + `sampler2D(texture, sampler)`
+    ///        的分离写法（同一 bind group 内一个 sampler 可被多张纹理复用）。
+    SampledImage2D,
 };
 
 struct BindGroupLayoutEntry

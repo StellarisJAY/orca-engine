@@ -91,7 +91,8 @@ RID RenderingServer::create_material_with_texture(const std::vector<RID> &textur
         BindGroupEntry texture_entry{
             .binding = slot + 2,
             .resource = BindingResource{
-                .type = BindingType::Texture2D,
+                // 材质 shader 用独立 texture2D + 共用 sampler（见 material_layout）。
+                .type = BindingType::SampledImage2D,
                 .texture_view = texture_view,
             },
         };

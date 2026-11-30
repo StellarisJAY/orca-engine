@@ -108,13 +108,17 @@ bool RenderingServer::init()
         .visibility = ShaderStage::FRAGMENT,
         .type = BindingType::Sampler,
     });
-    // binding(2~8) 材质纹理槽
+    // binding(2~7) 材质纹理槽
+    //
+    // 用 SampledImage2D（Vulkan SAMPLED_IMAGE）而不是组合的 Texture2D：材质 shader 按
+    // `uniform texture2D` + `sampler2D(texture, material_sampler)` 的分离写法采样，
+    // 采样器统一由 binding(1) 的 Sampler 提供。
     for (uint32_t slot = 0; slot < 6; slot++)
     {
         group1_desc.entries.emplace_back(BindGroupLayoutEntry{
             .binding = slot + 2,
             .visibility = ShaderStage::FRAGMENT,
-            .type = BindingType::Texture2D,
+            .type = BindingType::SampledImage2D,
         });
     }
     material_layout = rendering_device->create_bind_group_layout(group1_desc);
@@ -218,10 +222,17 @@ bool RenderingServer::init()
         gbuffer_bg.entries.emplace_back(BindGroupLayoutEntry{
             .binding = binding,
             .visibility = ShaderStage::FRAGMENT,
-            .type = BindingType::Texture2D,
+            // 与 builtin-main/frag.glsl 对应：binding 0 是独立 sampler，1~4 是
+            // `uniform texture2D`，因此这里是 SampledImage2D 而不是组合的 Texture2D。
+            .type = BindingType::SampledImage2D,
         });
     }
     gbuffer_bg_layout = rendering_device->create_bind_group_layout(gbuffer_bg);
+    if (!gbuffer_bg_layout.is_valid())
+    {
+        std::printf("[ERROR] RenderingServer::init: failed to create gbuffer_bg_layout\n");
+        return false;
+    }
 
     // gbuffer bindgroup
 
@@ -238,32 +249,37 @@ bool RenderingServer::init()
     gbuffer_bg_desc.entries.emplace_back(BindGroupEntry{
         .binding = 1,
         .resource = BindingResource{
-            .type = BindingType::Texture2D,
+            .type = BindingType::SampledImage2D,
             .texture_view = g_position_view,
         }
     });
     gbuffer_bg_desc.entries.emplace_back(BindGroupEntry{
         .binding = 2,
         .resource = BindingResource{
-            .type = BindingType::Texture2D,
+            .type = BindingType::SampledImage2D,
             .texture_view = g_normal_view,
         }
     });
     gbuffer_bg_desc.entries.emplace_back(BindGroupEntry{
         .binding = 3,
         .resource = BindingResource{
-            .type = BindingType::Texture2D,
+            .type = BindingType::SampledImage2D,
             .texture_view = g_metallic_roughness_view,
         }
     });
     gbuffer_bg_desc.entries.emplace_back(BindGroupEntry{
         .binding = 4,
         .resource = BindingResource{
-            .type = BindingType::Texture2D,
+            .type = BindingType::SampledImage2D,
             .texture_view = g_albedo_view,
         }
     });
     gbuffer_bind_group = rendering_device->create_bind_group(gbuffer_bg_desc);
+    if (!gbuffer_bind_group.is_valid())
+    {
+        std::printf("[ERROR] RenderingServer::init: failed to create gbuffer_bind_group\n");
+        return false;
+    }
 
     RenderPassContext context;
     context.frame_obj_bind_group = frame_obj_bind_group;
@@ -304,6 +320,8 @@ void RenderingServer::destroy()
 
     rendering_device->destroy_bind_group(gbuffer_bind_group);
     rendering_device->destroy_bind_group_layout(gbuffer_bg_layout);
+    // 采样器最后销毁：gbuffer bind group 的 descriptor 持有它的非拥有指针。
+    rendering_device->destroy_sampler(gbuffer_sampler);
     rendering_device->destroy_texture_view(g_position_view);
     rendering_device->destroy_texture_view(g_normal_view);
     rendering_device->destroy_texture_view(g_metallic_roughness_view);
