@@ -25,31 +25,10 @@ private:
     static RenderingServer *singleton;
     RenderingStorage storage;
     std::vector<DrawItem> draw_items;
-    /// @brief 默认的PBR材质shader
-    RID default_shader_program = 0;
-    /// @brief 默认天空盒纹理渲染shader
-    RID builtin_skybox_shader_program = 0;
-    /// @brief 默认深度贴图shader
-    RID buildtin_depth_map_shader_program = 0;
-    /// @brief 深度贴图渲染framebuffer
-    uint32_t depth_map_framebuffer = 0;
-
-    // 天空盒默认立方体：只含 position 的 device surface，所有天空盒共享。
-    uint32_t builtin_skybox_cube_surface = 0;
-    uint32_t builtin_skybox_cube_index_count = 0;
-
-    RID default_texture_albedo = 0;
-    RID default_texture_normal = 0;
-    RID default_texture_roughness = 0;
-    RID default_texture_metallic = 0;
-    RID default_texture_ao = 0;
-    RID default_texture_height = 0;
 
     RID default_material = 0;
     RID current_camera = 0;
     RID current_scene = 0;
-
-    // 重构版
 
     /// @brief 指令录制
     CommandEncoderHandle encoder;
@@ -57,18 +36,10 @@ private:
     GPUBufferHandle frame_uniform_buffer;
     /// @brief 物体共享uniform buffer
     GPUBufferHandle objects_uniform_buffer;
-    /// @brief 每个物体 uniform 在 objects_uniform_buffer 中的跨度。
-    ///
-    /// 必须是 minUniformBufferOffsetAlignment 的整数倍（动态偏移要求），同时所有
-    /// 物体数据的总大小不能超过 maxUniformBufferRange（Vulkan 对 UNIFORM buffer
-    /// 的创建/绑定限制），因此跨度与容量都在 init() 里按设备能力计算。
+    /// @brief 每个物体 uniform 在 objects_uniform_buffer 中的跨度
     uint32_t object_uniform_stride = 0;
     /// @brief objects_uniform_buffer 能容纳的最大物体数量。
     uint32_t max_object_count = 0;
-    /// @brief 主渲染管线
-    RenderPipelineHandle main_pipeline;
-    ShaderHandle main_vertex_shader;
-    ShaderHandle main_fragment_shader;
 
     /// @brief 帧全局和物体uniform buffer绑定组
     BindGroupHandle frame_obj_bind_group;
@@ -91,7 +62,6 @@ private:
     /// @brief g-buffer albedo
     TextureHandle g_albedo;
     TextureViewHandle g_albedo_view;
-
     /// @brief G-Buffer 绑定组
     BindGroupHandle gbuffer_bind_group;
     /// @brief G-Buffer 绑定组布局
