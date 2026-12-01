@@ -10,14 +10,28 @@ private:
     static Ref<ImageTexture> default_normal;
     static Ref<ImageTexture> default_white;
     static Ref<ImageTexture> default_black;
+    static Ref<StandardMaterial> default_material;
 
 public:
     static void upload(Ref<StandardMaterial> material);
+    static Ref<StandardMaterial> get_default_material();
 };
 
+inline Ref<StandardMaterial> MaterialSync::default_material;
 inline Ref<ImageTexture> MaterialSync::default_normal = ImageTexture::get_default_normal(1024, 1024);
 inline Ref<ImageTexture> MaterialSync::default_white = ImageTexture::get_default_white(1024, 1024, 1);
 inline Ref<ImageTexture> MaterialSync::default_black = ImageTexture::get_default_zeros(1024, 1024, 1);
+
+inline Ref<StandardMaterial> MaterialSync::get_default_material()
+{
+    if (default_material.is_valid())
+        return default_material;
+    default_material = Ref(memnew(StandardMaterial));
+    default_material->set_albedo(Color{255, 255, 255});
+    default_material->set_metallic(0.0);
+    default_material->set_roughness(0.5);
+    return default_material;
+}
 
 inline void MaterialSync::upload(Ref<StandardMaterial> material)
 {
@@ -66,7 +80,7 @@ inline void MaterialSync::upload(Ref<StandardMaterial> material)
                 texture_rids.push_back(texture->get_rid());
                 continue;
             }
-            slot_mask |= 1<<slot;
+            slot_mask |= 1 << slot;
             RID rid = rendering_server->create_texture_2d(texture->get_width(), texture->get_height(), texture->get_channels(), texture->is_srgb());
             texture->set_rid(rid);
             rendering_server->set_texture_sampler(rid, texture->is_repeat(), texture->is_linear_filter());

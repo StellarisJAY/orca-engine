@@ -115,8 +115,7 @@ namespace
         resolved.format = format;
         resolved.extent = vk::Extent2D{view_data->width, view_data->height};
         resolved.initial_layout = view_data->texture->current_layout;
-        resolved.final_layout = is_depth ? vk::ImageLayout::eDepthStencilAttachmentOptimal
-                                         : vk::ImageLayout::eColorAttachmentOptimal;
+        resolved.final_layout = view_data->texture->resting_layout;
         return true;
     }
 

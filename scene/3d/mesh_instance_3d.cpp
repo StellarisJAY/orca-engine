@@ -18,12 +18,13 @@ void MeshInstance3D::upload_if_needed()
 
     // 材质/贴图上传是幂等的，每次进树都可以确保一次（共享 Mesh 被多个实例引用时，
     // 不同实例可能注入不同材质）。
-    for (const Mesh::Surface &surface : mesh->get_surfaces())
+    for (Mesh::Surface &surface : mesh->get_surfaces())
     {
-        if (surface.material.is_valid())
+        if(surface.material.is_null())
         {
-            MaterialSync::upload(surface.material);
+            surface.material = MaterialSync::get_default_material();
         }
+        MaterialSync::upload(surface.material);
     }
 
     // surface 只能追加一次：同一个 Mesh 被多个 MeshInstance3D 引用时，

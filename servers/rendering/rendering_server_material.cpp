@@ -169,24 +169,7 @@ void RenderingServer::free_material(const RID mat)
     }
     material_data->texture_views.clear();
 
-    // 释放纹理
-    const std::array<RID, 6> textures = {
-        material_data->texture_albedo,
-        material_data->texture_normal,
-        material_data->texture_roughness,
-        material_data->texture_metallic,
-        material_data->texture_ao,
-        material_data->texture_height,
-    };
-    for(const RID texture : textures)
-    {
-        auto texture_data = storage.textures.get_data(texture);
-        if(texture_data == nullptr)
-            continue;
-        rendering_device->destroy_texture(texture_data->handle);
-        rendering_device->destroy_sampler(texture_data->sampler);
-        storage.textures.free(texture);
-    }
+    // 不释放纹理，避免纹理被多个材质使用导致误删
 
     // 释放uniform buffer
     rendering_device->destroy_buffer(material_data->uniform_buffer);
