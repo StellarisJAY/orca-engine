@@ -74,10 +74,10 @@ bool RenderingServer::init_default_resources()
 {
     
     // 创建默认材质，纯白，0.5粗糙度，非金属，没有贴图纹理
-    default_material = create_material_with_texture({});
-    set_material_albedo(default_material, Color{255, 255, 255});
-    set_material_metallic(default_material, 0.0);
-    set_material_roughness(default_material, 0.5);
+    // default_material = create_material_with_texture({});
+    // set_material_albedo(default_material, Color{255, 255, 255});
+    // set_material_metallic(default_material, 0.0);
+    // set_material_roughness(default_material, 0.5);
     return true;
 }
 

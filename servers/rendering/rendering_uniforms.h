@@ -33,7 +33,7 @@ struct alignas(16) MaterialUniforms
     real_t uv_scale[2] = { 1.0 }; // offset 80
     real_t ao_strength = 1.0; // offset 112
     uint32_t parallax_flip = 1; // offset 128
-    int32_t texture_mask[4] = {0}; // offset 144
+    int32_t texture_mask = 0; // offset 144
 };
 static_assert(sizeof(MaterialUniforms) == 64);
 

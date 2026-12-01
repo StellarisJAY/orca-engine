@@ -1,4 +1,5 @@
 #include "mesh_instance_3d.h"
+#include "material.h"
 
 void MeshInstance3D::upload_if_needed()
 {
@@ -21,7 +22,7 @@ void MeshInstance3D::upload_if_needed()
     {
         if (surface.material.is_valid())
         {
-            ensure_material(surface.material);
+            MaterialSync::upload(surface.material);
         }
     }
 
@@ -56,36 +57,4 @@ void MeshInstance3D::ensure_surfaces()
             surface.bitangents,
             surface.indices);
     }
-}
-
-void MeshInstance3D::ensure_material(Ref<StandardMaterial> material)
-{
-    auto rendering_server = RenderingServer::get_singleton();
-    std::vector<RID> texture_slots;
-    for (auto texture : material->get_texture_slots())
-    {
-        if(texture.is_null())
-        {
-            texture_slots.push_back(0);
-            continue;
-        }
-        if (texture->get_rid() == 0)
-        {
-            const RID rid = rendering_server->create_texture_2d(texture->get_width(), texture->get_height(), texture->get_channels(), texture->is_srgb());
-            texture->set_rid(rid);
-            rendering_server->write_texture(rid, 0, 0, 0, texture->get_width(), texture->get_height(), texture->get_pixels());
-            rendering_server->set_texture_sampler(rid, texture->is_repeat(), texture->is_linear_filter());
-        }
-        texture_slots.push_back(texture->get_rid());
-    }
-
-    if(material->get_rid() == 0)
-    {
-        RID mat = rendering_server->create_material_with_texture(texture_slots);
-        material->set_rid(mat);
-    }
-}
-
-void MeshInstance3D::ensure_texture(Ref<StandardMaterial> material)
-{
 }

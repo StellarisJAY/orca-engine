@@ -39,7 +39,7 @@ RID RenderingServer::create_material()
     return storage.materials.create(MaterialData());
 }
 
-RID RenderingServer::create_material_with_texture(const std::vector<RID> &texture_slots)
+RID RenderingServer::create_material_with_texture(const std::vector<RID> &texture_slots, int32_t slot_mask)
 {
     auto rendering_device = RenderingDeviceRefactor::get_singleton();
     // bind group规则，材质固定在group(1)
@@ -54,7 +54,8 @@ RID RenderingServer::create_material_with_texture(const std::vector<RID> &textur
     uniform_buffer_desc.usage = GPUBufferUsage::UNIFORM | GPUBufferUsage::COPY_DST;
     material_data.uniform_buffer = rendering_device->create_buffer(uniform_buffer_desc);
     MaterialUniforms initial_uniforms;
-    initial_uniforms.albedo[0] = 1.0;
+    // 纹理激活mask
+    initial_uniforms.texture_mask = slot_mask;
     rendering_device->queue_write_buffer(material_data.uniform_buffer, 0, &initial_uniforms, sizeof(MaterialUniforms));
     // binding(0) uniform参数
     BindGroupEntry uniform_entry;
@@ -152,4 +153,45 @@ void RenderingServer::set_material_normal_scale(RID mat, float normal_scale)
 void RenderingServer::set_material_ao_strength(RID mat, float ao_strength)
 {
     // TODO
+}
+
+void RenderingServer::free_material(const RID mat)
+{
+    auto material_data = storage.materials.get_data(mat);
+    if(material_data == nullptr)
+        return;
+    auto rendering_device = RenderingDeviceRefactor::get_singleton();
+
+    // 清空views
+    for(auto texture_view : material_data->texture_views)
+    {
+        rendering_device->destroy_texture_view(texture_view);
+    }
+    material_data->texture_views.clear();
+
+    // 释放纹理
+    const std::array<RID, 6> textures = {
+        material_data->texture_albedo,
+        material_data->texture_normal,
+        material_data->texture_roughness,
+        material_data->texture_metallic,
+        material_data->texture_ao,
+        material_data->texture_height,
+    };
+    for(const RID texture : textures)
+    {
+        auto texture_data = storage.textures.get_data(texture);
+        if(texture_data == nullptr)
+            continue;
+        rendering_device->destroy_texture(texture_data->handle);
+        rendering_device->destroy_sampler(texture_data->sampler);
+        storage.textures.free(texture);
+    }
+
+    // 释放uniform buffer
+    rendering_device->destroy_buffer(material_data->uniform_buffer);
+    // 释放sampler
+    rendering_device->destroy_sampler(material_data->sampler);
+    // 释放bind group
+    rendering_device->destroy_bind_group(material_data->bind_group);
 }

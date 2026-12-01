@@ -74,8 +74,6 @@ struct MaterialData
     RID texture_height = 0;
 
     BindGroupHandle bind_group;
-    uint64_t bind_group_key[6] = {0};
-    bool bind_group_dirty = false;
 
     GPUBufferHandle uniform_buffer;
     SamplerHandle sampler;
@@ -84,8 +82,6 @@ struct MaterialData
 
 struct TextureData
 {
-    uint32_t texture_2d = 0; // device层句柄
-
     uint32_t width = 0;
     uint32_t height = 0;
     uint8_t channels = 4;

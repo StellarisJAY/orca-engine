@@ -59,6 +59,7 @@ void RenderingServer::destroy()
     rendering_device->destroy_buffer(frame_uniform_buffer);
 
     // TODO storage中的资源销毁
+    // 销毁顶点缓冲
     for (const auto mesh : storage.meshes)
     {
         for (const auto &surface : mesh->surfaces)
@@ -68,6 +69,17 @@ void RenderingServer::destroy()
         }
     }
     storage.meshes.clear();
+    // 销毁材质
+    storage.materials.for_each([this](RID rid, const MaterialData& data) {
+        this->free_material(rid);
+    });
+    storage.materials.clear();
+
+    // 销毁纹理
+    storage.textures.for_each([this](RID rid, const TextureData& data) {
+        this->free_texture(rid);
+    });
+    storage.textures.clear();
 }
 
 RID RenderingServer::create_scene()

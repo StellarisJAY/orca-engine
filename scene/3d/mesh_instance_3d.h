@@ -16,8 +16,6 @@ private:
     /// @brief 只在 Mesh 脏时上传 surface，避免同一个 Mesh 被多个实例引用时重复追加。
     void upload_if_needed();
     void ensure_surfaces();
-    void ensure_material(Ref<StandardMaterial> material);
-    void ensure_texture(Ref<StandardMaterial> material);
 
 public:
     MeshInstance3D(Ref<Mesh> mesh) : mesh(mesh) {}

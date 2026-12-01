@@ -200,7 +200,7 @@ public:
     /// @brief 创建材质资源
     /// @return RID
     RID create_material();
-    RID create_material_with_texture(const std::vector<RID> &texture_slots);
+    RID create_material_with_texture(const std::vector<RID> &texture_slots, int32_t slot_mask);
     /// @brief 设置基础色
     /// @param mat RID
     /// @param color 颜色
@@ -232,6 +232,9 @@ public:
     /// @param mat RID
     /// @param ao_strength AO 混合强度 0~1
     void set_material_ao_strength(RID mat, float ao_strength);
+    /// @brief 释放材质数据
+    /// @param mat RID
+    void free_material(const RID mat);
 
     // 纹理资源
 
