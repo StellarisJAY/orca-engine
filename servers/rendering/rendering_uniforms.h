@@ -9,9 +9,10 @@ struct alignas(16) FrameUniforms
     real_t view[16];                   // offset 0,   size 64
     real_t projection[16];             // offset 64,  size 64
     real_t camera_position[4];         // offset 128, xyz + 0
-    real_t screen_size[2];             // offset 144, wh
-}; // size 160
-static_assert(sizeof(FrameUniforms) == 160);
+    real_t ambient_color_strength[4];  // offset 144, rgb+strength
+    real_t screen_size[2];             // offset 160, wh
+}; // size 176
+static_assert(sizeof(FrameUniforms) == 176);
 
 /// @brief 物体uniforms
 /// @brief group=0, binding=1

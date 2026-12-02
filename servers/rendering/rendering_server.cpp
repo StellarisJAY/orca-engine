@@ -106,43 +106,6 @@ void RenderingServer::set_scene_main_camera(RID scene, RID camera)
     }
 }
 
-RID RenderingServer::create_environment()
-{
-    EnvironmentData data{
-        .ambient_color = Color(128, 128, 128, 128),
-        .ambient_strength = 1.0f,
-    };
-    return storage.environments.create(data);
-}
-
-void RenderingServer::set_environment_ambient_light(RID env, const Color &color, float strength)
-{
-    EnvironmentData *data = storage.environments.get_data(env);
-    if (data != nullptr)
-    {
-        data->ambient_color = color;
-        data->ambient_strength = strength;
-    }
-}
-
-void RenderingServer::set_environment_skybox(RID env, RID skybox)
-{
-    if (auto env_data = storage.environments.get_data(env))
-    {
-        env_data->skybox = skybox;
-    }
-}
-
-RID RenderingServer::create_skybox()
-{
-    // 每个天空盒复用 init() 中创建的默认立方体，只额外持有一张立方体贴图。
-    return storage.skyboxes.create(SkyboxData{});
-}
-
-void RenderingServer::set_skybox_cubemap(RID skybox, uint32_t width, uint32_t height, uint8_t channels, const std::vector<uint8_t> &pixels, bool srgb, bool linear_filter)
-{
-}
-
 RID RenderingServer::create_instance()
 {
     InstanceData data;
@@ -350,7 +313,11 @@ void RenderingServer::draw()
     rendering_device->get_swapchain_size(swp_w, swp_h);
     frame_uniforms.screen_size[0] = swp_w;
     frame_uniforms.screen_size[1] = swp_h;
-    // TODO 环境光颜色和强度
+    // 环境光颜色和强度
+    real_t ambient_color[3];
+    env_data->ambient_color.normalize_rgb(ambient_color);
+    memcpy(frame_uniforms.ambient_color_strength, ambient_color, sizeof(ambient_color));
+    frame_uniforms.ambient_color_strength[3] = env_data->ambient_strength;
     // TODO 灯光uniforms
 
     // 写入frame uniform buffer

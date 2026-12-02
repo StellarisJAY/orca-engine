@@ -19,12 +19,14 @@ struct SceneData
 
 struct SkyboxData
 {
-    /// @brief GPU侧立方体贴图handle
-    uint32_t cube_map_texture = 0;
-    /// @brief 默认天空盒立方体的 device surface 句柄（所有天空盒共享）
-    uint32_t cube_surface = 0;
-    /// @brief 默认天空盒立方体的索引数量
-    uint32_t cube_index_count = 0;
+    /// @brief 天空盒立方体顶点缓存
+    GPUBufferHandle cube_vertices;
+    /// @brief 天空盒立方体索引缓冲
+    GPUBufferHandle cube_indicies;
+    /// @brief 天空盒立方体贴图
+    TextureHandle cubemap_texture;
+    /// @brief 采样器
+    SamplerDesc cubemap_sampler;
 };
 
 struct EnvironmentData
