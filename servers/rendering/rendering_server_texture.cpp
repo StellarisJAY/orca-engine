@@ -18,6 +18,19 @@ namespace
         }
     }
 
+    /// @brief 尺寸允许的最大 mip 层数（含第 0 层）。
+    uint32_t max_mip_levels(uint32_t width, uint32_t height)
+    {
+        uint32_t size = width > height ? width : height;
+        uint32_t levels = 1;
+        while (size > 1)
+        {
+            size >>= 1;
+            ++levels;
+        }
+        return levels;
+    }
+
     TextureData create_texture_internal(uint32_t width, uint32_t height, uint8_t channels, bool srgb, TextureDimension dim)
     {
         if (width == 0 || height == 0 || channels == 0 || channels > 4)
@@ -33,12 +46,14 @@ namespace
         desc.dim = dim;
         desc.width = width;
         desc.height = height;
-        desc.usage = TextureUsage::TEXTURE_BINDING | TextureUsage::COPY_DST;
+        desc.usage = TextureUsage::TEXTURE_BINDING | TextureUsage::COPY_DST | TextureUsage::COPY_SRC;
         desc.samples_count = 1;
         desc.format = get_texture_format(channels, srgb);
+        desc.mip_levels = max_mip_levels(width, height); // TODO 可选mipmap
 
         TextureData texture_data;
         texture_data.handle = rendering_device->create_texture(desc);
+        rendering_device->generate_mip_map(texture_data.handle);
         texture_data.width = width;
         texture_data.height = height;
         texture_data.channels = channels;
