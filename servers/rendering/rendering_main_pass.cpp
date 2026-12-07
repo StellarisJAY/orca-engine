@@ -2,11 +2,10 @@
 #include "rendering_uniforms.h"
 #include "shader_loader.h"
 #include "rendering_pass.h"
-#include <algorithm>
 
 namespace
 {
-    void init_main_shaders(ShaderHandle &main_vertex_shader, ShaderHandle &main_fragment_shader, BufferLayout &vertex_layout)
+    void init_main_shaders(ShaderHandle &main_vertex_shader, ShaderHandle &main_fragment_shader)
     {
         auto rendering_device = RenderingDeviceRefactor::get_singleton();
         // 加载内置shader
@@ -16,14 +15,8 @@ namespace
             throw std::runtime_error("unable to load shader sources");
         }
 
-        // position,normal,uv,tangent,bitangent
-        // vec3, vec3, vec2, vec3, vec3
-        vertex_layout.array_stride = sizeof(float) * 14;
-        // vec3 posiiton
-        vertex_layout.attributes.emplace_back(BufferLayout::Attribute{
-            .shader_location = 0,
-            .offset = 0,
-            .format = VertexFormat::Float32x3});
+        // 全屏三角形顶点位置由 gl_VertexIndex 生成，main 管线不声明任何顶点输入，
+        // 因此这里不再构造 BufferLayout。
 
         ShaderModuleDesc vertex_desc;
         vertex_desc.type = ShaderType::VERTEX;
@@ -67,23 +60,23 @@ void RenderingMainPass::init(const RenderPassContext &context)
     RenderPipelineDesc pipeline_desc;
     pipeline_desc.label = "main-pipeline";
 
-    BufferLayout vertex_layout;
-    init_main_shaders(main_vertex_shader, main_fragment_shader, vertex_layout);
+    init_main_shaders(main_vertex_shader, main_fragment_shader);
     pipeline_desc.vertex.module = main_vertex_shader;
-    pipeline_desc.vertex.buffers.emplace_back(vertex_layout);
+    // 延迟渲染：只画一个全屏三角形，没有顶点缓冲。
 
     pipeline_desc.fragment.module = main_fragment_shader;
     // 用交换链的像素格式
     pipeline_desc.fragment.targets.emplace_back(ColorTargetState{
         .format = rendering_device->get_swapchain_format(),
     });
-    // 图元属性
-    pipeline_desc.primitive.cull_mode = Primitive::CullMode::Back;
+    // 全屏三角形覆盖整屏，不能做背面剔除。
+    pipeline_desc.primitive.cull_mode = Primitive::CullMode::None;
     pipeline_desc.primitive.front_face = Primitive::FrontFace::CCW;
     pipeline_desc.primitive.topology = Primitive::Topology::TriangleList;
-    // 深度测试
-    pipeline_desc.depth_stencil.depth_compare = CompareFunction::LessEqual;
-    pipeline_desc.depth_stencil.depth_write_enabled = true;
+    // 延迟光照不再需要深度：三角形放在近平面，深度测试始终通过且不写深度。
+    // 但默认帧缓冲的 render pass 带有深度附件，管线仍必须声明匹配的深度格式。
+    pipeline_desc.depth_stencil.depth_compare = CompareFunction::Always;
+    pipeline_desc.depth_stencil.depth_write_enabled = false;
     // 用交换链的深度格式
     pipeline_desc.depth_stencil.format = rendering_device->get_swapchain_depth_format();
     // 管线布局
@@ -106,6 +99,7 @@ void RenderingMainPass::process(const RenderPassContext &context, const std::vec
     uint32_t viewport_w, viewport_h;
     rendering_device->get_swapchain_size(viewport_w, viewport_h);
     RenderPassDesc pass_desc;
+    pass_desc.label = "main";
     pass_desc.width = viewport_w;
     pass_desc.height = viewport_h;
     // 不设置attachment的view，输出到交换链
@@ -119,20 +113,16 @@ void RenderingMainPass::process(const RenderPassContext &context, const std::vec
     const auto render_pass = rendering_device->encoder_begin_render_pass(context.encoder, pass_desc);
     rendering_device->pass_set_pipeline(render_pass, main_pipeline);
     rendering_device->pass_set_viewport(render_pass, 0, 0, viewport_w, viewport_h, 0, 1.0);
+    // set 0 只用到帧全局 uniform；布局里的物体 uniform 带动态偏移，这里统一给 0。
+    const uint32_t dynamic_offset = 0;
+    rendering_device->pass_set_bind_group(render_pass, 0, context.frame_obj_bind_group, &dynamic_offset, 1);
+    // 延迟渲染的输入：g-buffer 与灯光数据。
     rendering_device->pass_set_bind_group(render_pass, 2, context.gbuffer_bind_group);
     rendering_device->pass_set_bind_group(render_pass, 3, lights_bind_group);
 
-    uint32_t item_idx = 0;
-    for (const auto &item : draw_items)
-    {
-        // 按 stride 选择动态偏移
-        const uint32_t dynamic_offset = item_idx * context.object_uniform_stride;
-        rendering_device->pass_set_bind_group(render_pass, 0, context.frame_obj_bind_group, &dynamic_offset, 1);
-        rendering_device->pass_set_vertex_buffer(render_pass, 0, item.vertex_buffer, 0);
-        rendering_device->pass_set_index_buffer(render_pass, item.index_buffer, 0, IndexFormat::Uint32);
-        rendering_device->pass_draw_indexed(render_pass, item.index_count, 1, 0, 0);
-        ++item_idx;
-    }
+    // 只画一个全屏三角形，G-Buffer 里每个像素在这里完成一次光照计算。
+    // draw_items 已经由 gbuffer pass 消费，main pass 不再逐物体绘制。
+    rendering_device->pass_draw(render_pass, 3, 1, 0);
 
     rendering_device->pass_end(render_pass);
 }
