@@ -41,6 +41,8 @@ bool RenderingServer::init()
         return false;
     if (!init_gbuffer_resources())
         return false;
+    if (!init_lights_resources())
+        return false;
     if (!init_default_resources())
         return false;
 
@@ -58,6 +60,7 @@ bool RenderingServer::init()
     context.g_metallic_roughness = g_metallic_roughness_view;
     context.gbuffer_bg_layout = gbuffer_bg_layout;
     context.gbuffer_bind_group = gbuffer_bind_group;
+    context.lights_buffer = lights_buffer;
 
     main_pass = memnew(RenderingMainPass);
     main_pass->init(context);
@@ -259,5 +262,22 @@ bool RenderingServer::init_frame_object_uniforms()
         std::printf("[ERROR] RenderingServer::init: failed to create frame_obj_bind_group\n");
         return false;
     }
+    return true;
+}
+
+bool RenderingServer::init_lights_resources()
+{
+    light_uniform_indices.resize(MAX_LIGHTS);
+    std::fill(light_uniform_indices.begin(), light_uniform_indices.end(), false);
+    
+    auto rendering_device = RenderingDeviceRefactor::get_singleton();
+    GPUBufferDesc desc;
+    desc.label = "main-lights-uniform";
+    desc.usage = GPUBufferUsage::COPY_DST | GPUBufferUsage::UNIFORM;
+    desc.size = sizeof(LightUniforms);
+    lights_buffer = rendering_device->create_buffer(desc);
+
+    LightUniforms buffer;
+    rendering_device->queue_write_buffer(lights_buffer, 0, &buffer, sizeof(LightUniforms));
     return true;
 }

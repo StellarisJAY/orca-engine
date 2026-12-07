@@ -42,6 +42,28 @@ namespace
 void RenderingMainPass::init(const RenderPassContext &context)
 {
     auto rendering_device = RenderingDeviceRefactor::get_singleton();
+
+    // 灯光bindGroup
+    BindGroupDesc lights_bg_desc;
+    lights_bg_desc.label = "main-lights";
+    lights_bg_desc.entries.emplace_back(BindGroupEntry{
+        .binding = 0,
+        .resource = {
+            .type = BindingType::UniformBuffer,
+            .buffer = context.lights_buffer,
+        },
+    });
+    BindGroupLayoutDesc lights_layout;
+    lights_layout.label = "main-lights";
+    lights_layout.entries.emplace_back(BindGroupLayoutEntry{
+        .binding = 0,
+        .visibility = ShaderStage::FRAGMENT,
+        .type = BindingType::UniformBuffer,
+    });
+    lights_bg_layout = rendering_device->create_bind_group_layout(lights_layout);
+    lights_bg_desc.layout = lights_bg_layout;
+    lights_bind_group = rendering_device->create_bind_group(lights_bg_desc);
+
     RenderPipelineDesc pipeline_desc;
     pipeline_desc.label = "main-pipeline";
 
@@ -70,6 +92,7 @@ void RenderingMainPass::init(const RenderPassContext &context)
     pipeline_layout_desc.bind_group_layouts.emplace_back(context.frame_objects_layout);
     pipeline_layout_desc.bind_group_layouts.emplace_back(context.material_layout);
     pipeline_layout_desc.bind_group_layouts.emplace_back(context.gbuffer_bg_layout);
+    pipeline_layout_desc.bind_group_layouts.emplace_back(lights_bg_layout);
 
     main_pipeline_layout = rendering_device->create_pipeline_layout(pipeline_layout_desc);
     pipeline_desc.pipeline_layout = main_pipeline_layout;
@@ -96,7 +119,8 @@ void RenderingMainPass::process(const RenderPassContext &context, const std::vec
     const auto render_pass = rendering_device->encoder_begin_render_pass(context.encoder, pass_desc);
     rendering_device->pass_set_pipeline(render_pass, main_pipeline);
     rendering_device->pass_set_viewport(render_pass, 0, 0, viewport_w, viewport_h, 0, 1.0);
-    rendering_device->pass_set_bind_group(render_pass, 2, context.gbuffer_bind_group, nullptr, 0);
+    rendering_device->pass_set_bind_group(render_pass, 2, context.gbuffer_bind_group);
+    rendering_device->pass_set_bind_group(render_pass, 3, lights_bind_group);
 
     uint32_t item_idx = 0;
     for (const auto &item : draw_items)
@@ -118,6 +142,8 @@ void RenderingMainPass::destroy()
     auto rendering_device = RenderingDeviceRefactor::get_singleton();
     rendering_device->destroy_render_pipeline(main_pipeline);
     rendering_device->destroy_pipeline_layout(main_pipeline_layout);
+    rendering_device->destroy_bind_group(lights_bind_group);
+    rendering_device->destroy_bind_group_layout(lights_bg_layout);
     rendering_device->destroy_shader_module(main_vertex_shader);
     rendering_device->destroy_shader_module(main_fragment_shader);
 }

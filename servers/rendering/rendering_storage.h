@@ -113,6 +113,15 @@ struct InstanceData
     RID override_material = 0;
 };
 
+// 灯光类型，保持和main_pass shader同步
+
+/// @brief 平行光
+static constexpr uint32_t LIGHT_TYPE_DIRECTIONAL = 0;
+/// @brief 聚光灯
+static constexpr uint32_t LIGHT_TYPE_SPOT = 1;
+/// @brief 点光源
+static constexpr uint32_t LIGHT_TYPE_POINT = 2;
+
 struct LightData
 {
     Transform3D transform;
@@ -120,8 +129,10 @@ struct LightData
     Transform3D light_space_transform;
     Projection light_space_projection;
 
+    /// @brief uniform buffer中的下标
+    uint32_t uniform_idx = 0;
     Color final_color;
-    int type;
+    uint32_t type;
     Color base_color;
     float temperature = 6500.0f;
     float intensity = 1.0f;

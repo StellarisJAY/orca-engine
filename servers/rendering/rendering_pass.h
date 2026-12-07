@@ -36,6 +36,11 @@ struct RenderPassContext
     TextureViewHandle g_metallic_roughness;
     /// @brief g-buffer albedo
     TextureViewHandle g_albedo;
+
+    // Lights
+
+    /// @brief 灯光uniform buffer
+    GPUBufferHandle lights_buffer;
 };
 
 class RenderingPass
@@ -57,6 +62,10 @@ private:
     RenderPipelineHandle main_pipeline;
     ShaderHandle main_vertex_shader;
     ShaderHandle main_fragment_shader;
+    /// @brief 主渲染管线，灯光bindGroup布局
+    BindGroupLayoutHandle lights_bg_layout;
+    /// @brief 灯光bindgroup
+    BindGroupHandle lights_bind_group;
 };
 
 class RenderingDepthMapPass: public RenderingPass

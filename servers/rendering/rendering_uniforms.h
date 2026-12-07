@@ -40,23 +40,25 @@ static_assert(sizeof(MaterialUniforms) == 64);
 
 static constexpr uint32_t MAX_LIGHTS = 128;
 
-/// @brief 灯光uniforms, 多灯光聚合
+/// @brief 灯光uniforms, 多灯光聚合 group=3, binding=0
 struct alignas(16) LightUniforms
 {
     /// @brief 灯光位置
-    real_t light_position[4 * MAX_LIGHTS];        // x,y,z,0
+    real_t light_position[4 * MAX_LIGHTS] = {0};        // x,y,z,0
     
     /// @brief 颜色+强度
-    real_t light_color_intensity[4 * MAX_LIGHTS]; // rgb+intensity
+    real_t light_color_intensity[4 * MAX_LIGHTS] = {0}; // rgb+intensity
     
     /// @brief 方向+最大距离
-    real_t light_direction_distance[4 * MAX_LIGHTS];       // x,y,z,d
+    real_t light_direction_distance[4 * MAX_LIGHTS] = {0};       // x,y,z,d
     
     /// @brief 开关标记 + 类型标记 + 是否开启阴影 + 阴影深度图id
-    uint32_t flags[4 * MAX_LIGHTS];               // on/off + type + cast_shadow + depth map
+    uint32_t flags[4 * MAX_LIGHTS] = {0};               // on/off + type + cast_shadow + depth map
 };
 
 static_assert(sizeof(LightUniforms) == 8192);
+
+constexpr static uint32_t DEPTH_MAP_W = 1024, DEPTH_MAP_H = 1024;
 
 struct alignas(16) ShadowUniforms
 {

@@ -58,6 +58,9 @@ void RenderingServer::destroy()
     rendering_device->destroy_buffer(objects_uniform_buffer);
     rendering_device->destroy_buffer(frame_uniform_buffer);
 
+    // 销毁灯光uniform buffer
+    rendering_device->destroy_buffer(lights_buffer);
+
     // TODO storage中的资源销毁
     // 销毁顶点缓冲
     for (const auto mesh : storage.meshes)
@@ -70,15 +73,13 @@ void RenderingServer::destroy()
     }
     storage.meshes.clear();
     // 销毁材质
-    storage.materials.for_each([this](RID rid, const MaterialData& data) {
-        this->free_material(rid);
-    });
+    storage.materials.for_each([this](RID rid, const MaterialData &data)
+                               { this->free_material(rid); });
     storage.materials.clear();
 
     // 销毁纹理
-    storage.textures.for_each([this](RID rid, const TextureData& data) {
-        this->free_texture(rid);
-    });
+    storage.textures.for_each([this](RID rid, const TextureData &data)
+                              { this->free_texture(rid); });
     storage.textures.clear();
 }
 
@@ -227,6 +228,41 @@ void RenderingServer::sync()
 {
 }
 
+void sync_lights_buffer(const RenderingStorage &storage, const SceneData *const scene_data, const GPUBufferHandle &lights_buffer)
+{
+    auto rendering_device = RenderingDeviceRefactor::get_singleton();
+    // 写入灯光uniforms
+    LightUniforms lights;
+    for (const RID &rid : scene_data->lights)
+    {
+        const auto light = storage.lights.get_data(rid);
+        if (light == nullptr)
+            continue;
+        uint32_t idx = light->uniform_idx;
+        const uint32_t offset = idx * 4;
+        lights.light_position[offset + 0] = light->transform.origin.x;
+        lights.light_position[offset + 1] = light->transform.origin.y;
+        lights.light_position[offset + 2] = light->transform.origin.z;
+        lights.light_position[offset + 3] = 1.0;
+
+        real_t light_color[3];
+        light->final_color.normalize_rgb(light_color);
+        lights.light_color_intensity[offset + 0] = light_color[0];
+        lights.light_color_intensity[offset + 1] = light_color[1];
+        lights.light_color_intensity[offset + 2] = light_color[2];
+        lights.light_color_intensity[offset + 3] = light->intensity;
+
+        lights.light_direction_distance[offset + 0] = light->direction.x;
+        lights.light_direction_distance[offset + 1] = light->direction.y;
+        lights.light_direction_distance[offset + 2] = light->direction.z;
+
+        lights.flags[offset + 0] = 1;
+        lights.flags[offset + 1] = light->type;
+        lights.flags[offset + 2] = light->cast_shadow ? 1 : 0;
+    }
+    rendering_device->queue_write_buffer(lights_buffer, 0, &lights, sizeof(LightUniforms));
+}
+
 void RenderingServer::draw()
 {
     auto rendering_device = RenderingDeviceRefactor::get_singleton();
@@ -274,7 +310,6 @@ void RenderingServer::draw()
 
         for (const Surface &surface : mesh_data->surfaces)
         {
-            // TODO 暂时不实现材质
             MaterialData *material_data = storage.materials.get_data(surface.material);
             // 没有绑定材质，用回退材质或默认材质
             if (material_data == nullptr)
@@ -318,10 +353,14 @@ void RenderingServer::draw()
     env_data->ambient_color.normalize_rgb(ambient_color);
     memcpy(frame_uniforms.ambient_color_strength, ambient_color, sizeof(ambient_color));
     frame_uniforms.ambient_color_strength[3] = env_data->ambient_strength;
-    // TODO 灯光uniforms
-
     // 写入frame uniform buffer
     rendering_device->queue_write_buffer(frame_uniform_buffer, 0, &frame_uniforms, sizeof(FrameUniforms));
+
+    if (lights_buffer_dirty)
+    {
+        sync_lights_buffer(storage, scene_data, lights_buffer);
+        lights_buffer_dirty = false;
+    }
 
     // 写入object uniform buffer。每个物体按 object_uniform_stride 排列，后面的
     // 动态偏移与之一一对应（不能按 sizeof(ObjectUniforms) 紧密排列，偏移可能不满足
@@ -365,6 +404,7 @@ void RenderingServer::draw()
         .g_normal = g_normal_view,
         .g_metallic_roughness = g_metallic_roughness_view,
         .g_albedo = g_albedo_view,
+        .lights_buffer = lights_buffer,
     };
     gbuffer_pass->process(context, draw_items, nullptr);
     main_pass->process(context, draw_items, nullptr);

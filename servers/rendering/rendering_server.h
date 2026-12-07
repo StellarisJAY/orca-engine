@@ -69,6 +69,15 @@ private:
     /// @brief G-Buffer Sampler
     SamplerHandle gbuffer_sampler;
 
+    // Lights
+
+    /// @brief 灯光uniform buffer空闲idx
+    std::vector<bool> light_uniform_indices;
+    /// @brief 灯光uniform buffer
+    GPUBufferHandle lights_buffer; 
+    /// @brief 灯光uninform buffer是否需要同步
+    bool lights_buffer_dirty = false;
+
     RenderingPass *main_pass = nullptr;
     RenderingPass *gbuffer_pass = nullptr;
 
@@ -81,6 +90,7 @@ public:
     bool init_default_resources();
     bool init_gbuffer_resources();
     bool init_frame_object_uniforms();
+    bool init_lights_resources();
 
     void destroy();
 
@@ -272,7 +282,7 @@ public:
     RID create_light();
     void set_light_transform(RID light, const Transform3D &transform);
     void set_light_color(RID light, const Color &color);
-    void set_light_type(RID light, int type);
+    void set_light_type(RID light, uint32_t type);
     void set_light_scene(RID light, RID scene);
     void set_light_cast_shadow(RID light, bool shadow);
     void set_light_temperature(RID light, float temperature);

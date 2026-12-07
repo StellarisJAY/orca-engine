@@ -10,6 +10,7 @@ add_library(orca-rendering STATIC
     rendering_server_texture.cpp
     rendering_server_material.cpp
     rendering_server_environment.cpp
+    rendering_server_light.cpp
     rendering_main_pass.cpp
     rendering_gbuffer_pass.cpp
     rendering_shadow_pass.cpp

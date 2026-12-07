@@ -38,6 +38,36 @@ layout(set=3, binding=0) uniform LightUniforms {
 
 layout(location=0) out vec4 frag_color;
 
+// 法线分布函数，微表面模型，表面越光滑，法线越接近半程向量，高光越集中
+float GGX(float NdotH, float roughness)
+{
+    float a2 = roughness * roughness * roughness * roughness;
+    return a2 / (PI * pow(NdotH * NdotH * (a2 - 1) + 1, 2));
+}
+
+// 菲涅尔方程，不同视线方向反射光不同
+vec3 Fresnel(float VdotH, vec3 F0)
+{
+    return F0 + (1.0 - F0) * pow(1.0 - VdotH, 5.0);
+}
+
+float GeometrySchlickGGX(float NdotV, float k)
+{
+    float nom   = NdotV;
+    float denom = NdotV * (1.0 - k) + k;
+
+    return nom / denom;
+}
+
+// 几何分布，表面自遮挡，越粗糙遮挡越严重
+float GeometrySmith(float NdotV, float NdotL, float k)
+{
+    float ggx1 = GeometrySchlickGGX(NdotV, k);
+    float ggx2 = GeometrySchlickGGX(NdotL, k);
+
+    return ggx1 * ggx2;
+}
+
 void main()
 {
     // 基础数据
@@ -56,6 +86,11 @@ void main()
     float NdotV = max(dot(V, normal), 0.001); // 法线与视角方向
     vec3 ambient = albedo * ambient_color * ambient_strength; // 环境光,无光区域颜色
     
+    vec3 out_color = ambient;
+    vec3 f_diffuse = albedo / PI;
+    vec3 F0 = vec3(0.04);
+    F0 = mix(F0, albedo, metallic);
+
     // 多光源处理
     for(uint i = 0; i < MAX_LIGHTS; i++) {
         uint offset = 4 * i;
@@ -67,7 +102,7 @@ void main()
         uint depthmap_id = light_uniforms.lights_flags[offset + LIGHT_DEPTH_MAP_ID_INDEX];
         vec3 light_position = light_uniforms.lights_position[offset].xyz;
         vec3 light_direction = light_uniforms.lights_direction[offset].xyz;
-        vec4 light_color = vec4(light_uniforms.lights_color_intensity[offset].rgb, 1.0);
+        vec3 light_color = light_uniforms.lights_color_intensity[offset].rgb;
         float light_intensity = light_uniforms.lights_color_intensity[offset].a;
 
         // 光照方向，点光源是全向光
@@ -91,8 +126,19 @@ void main()
         }
 
         // 有光面，走PBR渲染
+
+        float D = GGX(NdotH, roughness);
+        vec3 F = Fresnel(VdotH, F0);
+        float G = GeometrySmith(NdotV, NdotL, pow(roughness + 1.0, 2.0) / 8.0);
+        vec3 f_specular = D * F * G / (4.0 * NdotV * NdotL);
+
+        vec3 Kd = (1.0 - F) * (1.0 - metallic);
+        // 灯光强度
+        vec3 radiance = light_color * max(light_intensity, 0.0);
+        // 渲染方程反射部分 
+        vec3 Lo = (Kd * f_diffuse + f_specular) * radiance * NdotL;
+        out_color += Lo;
     }
 
-    // TODO fragment shader
-    frag_color = vec4(normal, 1.0);
+    frag_color = vec4(out_color, 1.0);
 }
