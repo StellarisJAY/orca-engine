@@ -91,7 +91,7 @@ struct TextureData
     bool srgb = true;
     bool repeat = true;
     bool linear_filter = true;
-    bool mipmap = true;
+    bool mipmap = false; // 创建时是否分配了完整 mip 链
     TextureHandle handle;
     Format format;
     /// @brief texture上绑定的sampler

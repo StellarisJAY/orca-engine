@@ -81,10 +81,13 @@ inline void MaterialSync::upload(Ref<StandardMaterial> material)
                 continue;
             }
             slot_mask |= 1 << slot;
-            RID rid = rendering_server->create_texture_2d(texture->get_width(), texture->get_height(), texture->get_channels(), texture->is_srgb(), true);
+            const bool gen_mipmap = texture->is_gen_mipmap();
+            RID rid = rendering_server->create_texture_2d(texture->get_width(), texture->get_height(), texture->get_channels(), texture->is_srgb(), gen_mipmap);
             texture->set_rid(rid);
             rendering_server->set_texture_sampler(rid, texture->is_repeat(), texture->is_linear_filter());
             rendering_server->write_texture(rid, 0, 0, 0, texture->get_width(), texture->get_height(), texture->get_pixels());
+            if (gen_mipmap)
+                rendering_server->generate_texture_mipmap(rid);
             texture_rids.push_back(rid);
         }
 

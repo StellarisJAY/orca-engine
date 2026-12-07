@@ -241,6 +241,7 @@ public:
         bool linear_filter,
         bool gen_mipmap);
 
+    /// @brief 创建 2D 纹理
     RID create_texture_2d(uint32_t width, uint32_t height, uint8_t channels, bool srgb, bool mipmap=false);
     RID create_texture_3d(uint32_t width, uint32_t height, uint8_t channels, bool srgb, bool mipmap=false);
     /// @brief 设置纹理采样
@@ -249,6 +250,8 @@ public:
     /// @param linear_filter
     void set_texture_sampler(RID texture, bool repeat, bool linear_filter);
     void write_texture(RID texture, uint8_t layer, uint32_t x, uint32_t y, uint32_t width, uint32_t height, const std::vector<uint8_t> &pixels);
+    /// @brief 由已上传的 mip 0 生成完整 mip 链；创建时未请求 mipmap 或只有一层时为空操作。
+    void generate_texture_mipmap(RID texture);
     void free_texture(RID texture);
 
     // 相机资源

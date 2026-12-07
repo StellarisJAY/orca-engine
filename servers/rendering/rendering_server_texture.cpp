@@ -54,8 +54,7 @@ namespace
 
         TextureData texture_data;
         texture_data.handle = rendering_device->create_texture(desc);
-        if (mipmap)
-            rendering_device->generate_mip_map(texture_data.handle);
+        texture_data.mipmap = mipmap;
         texture_data.width = width;
         texture_data.height = height;
         texture_data.channels = channels;
@@ -177,6 +176,20 @@ void RenderingServer::write_texture(RID texture, uint8_t layer, uint32_t x, uint
     }
 
     rendering_device->queue_write_texture(texture_data->handle, desc);
+}
+
+void RenderingServer::generate_texture_mipmap(RID texture)
+{
+    const auto texture_data = storage.textures.get_data(texture);
+    if (texture_data == nullptr)
+    {
+        throw std::invalid_argument("invalid texture RID");
+    }
+    if (!texture_data->mipmap || !texture_data->handle.is_valid())
+        return;
+
+    auto rendering_device = RenderingDeviceRefactor::get_singleton();
+    rendering_device->generate_mip_map(texture_data->handle);
 }
 
 void RenderingServer::free_texture(RID texture)
