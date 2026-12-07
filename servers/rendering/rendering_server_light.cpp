@@ -2,40 +2,68 @@
 #include "shader_loader.h"
 #include "rendering_pass.h"
 #include "rendering_uniforms.h"
+#include <tuple>
+
+namespace
+{
+    /// @brief distance, Kc, Kd, Kq
+    static constexpr std::tuple<real_t, real_t, real_t, real_t> distance_attenuation[] = {
+        {7, 1.0, 0.7, 1.8},
+        {13, 1.0, 0.35, 0.44},
+        {20, 1.0, 0.22, 0.20},
+        {32, 1.0, 0.14, 0.07},
+        {50, 1.0, 0.09, 0.032},
+        {65, 1.0, 0.07, 0.017},
+        {100, 1.0, 0.045, 0.0075},
+        {160, 1.0, 0.027, 0.0028},
+        {200, 1.0, 0.022, 0.0019},
+        {325, 1.0, 0.014, 0.0007},
+        {600, 1.0, 0.007, 0.0002},
+        {3250, 1.0, 0.0014, 0.000007},
+    };
+
+    std::tuple<real_t, real_t, real_t> get_distance_attenuation(real_t distance)
+    {
+        for (const auto &group : distance_attenuation)
+        {
+            real_t d = std::get<0>(group), kc = std::get<1>(group), kl = std::get<2>(group), kq = std::get<3>(group);
+            if (distance >= d)
+            {
+                return {kc, kl, kq};
+            }
+        }
+        return {1.0, 0.0014, 0.000007};
+    }
+}
 
 RID RenderingServer::create_light()
 {
     uint32_t index = 0;
     // 分配idx
-    for(uint32_t index = 0; index < light_uniform_indices.size(); index++)
+    for (; index < light_uniform_indices.size(); index++)
     {
-        if(light_uniform_indices[index] == false)
+        if (light_uniform_indices[index] == false)
         {
             light_uniform_indices[index] = true;
             break;
         }
     }
 
-    if(index == light_uniform_indices.size()) 
+    if (index == light_uniform_indices.size())
     {
         throw std::runtime_error("can't create light, reached light count limit");
     }
 
     lights_buffer_dirty = true;
-
     return storage.lights.create(LightData{
-        .transform = Transform3D(),
         .uniform_idx = index,
-        .final_color = Color(255, 255, 255),
-        .type = 0,
-        .intensity = 1.0f,
     });
 }
 
 void RenderingServer::set_light_transform(RID light, const Transform3D &transform)
 {
     if (auto light_data = storage.lights.get_data(light))
-    { 
+    {
         lights_buffer_dirty = true;
         light_data->transform = transform;
     }
@@ -130,6 +158,19 @@ void RenderingServer::set_light_direction(RID light, const Vector3 &direction)
         lights_buffer_dirty = true;
         light_data->direction = direction;
         light_data->light_space_transform = Transform3D::look_at(direction * light_data->shadow_distance * -1, direction, Vector3::UP);
+    }
+}
+
+void RenderingServer::set_light_distance(RID light, float distance)
+{
+    if (auto light_data = storage.lights.get_data(light))
+    {
+        lights_buffer_dirty = true;
+        light_data->distance = distance;
+        const auto k = get_distance_attenuation(distance);
+        light_data->kc = std::get<0>(k);
+        light_data->kl = std::get<1>(k);
+        light_data->kq = std::get<2>(k);
     }
 }
 

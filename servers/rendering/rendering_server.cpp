@@ -255,10 +255,15 @@ void sync_lights_buffer(const RenderingStorage &storage, const SceneData *const 
         lights.light_direction_distance[offset + 0] = light->direction.x;
         lights.light_direction_distance[offset + 1] = light->direction.y;
         lights.light_direction_distance[offset + 2] = light->direction.z;
+        lights.light_direction_distance[offset + 3] = light->distance;
 
         lights.flags[offset + 0] = 1;
         lights.flags[offset + 1] = light->type;
         lights.flags[offset + 2] = light->cast_shadow ? 1 : 0;
+
+        lights.lights_args[offset + 0] = light->kc;
+        lights.lights_args[offset + 1] = light->kl;
+        lights.lights_args[offset + 2] = light->kq;
     }
     rendering_device->queue_write_buffer(lights_buffer, 0, &lights, sizeof(LightUniforms));
 }

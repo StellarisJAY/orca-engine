@@ -54,9 +54,11 @@ struct alignas(16) LightUniforms
     
     /// @brief 开关标记 + 类型标记 + 是否开启阴影 + 阴影深度图id
     uint32_t flags[4 * MAX_LIGHTS] = {0};               // on/off + type + cast_shadow + depth map
+
+    real_t lights_args[4*MAX_LIGHTS] = {0}; // 自定义参数，不同类型灯光可能不同
 };
 
-static_assert(sizeof(LightUniforms) == 8192);
+static_assert(sizeof(LightUniforms) == 10240);
 
 constexpr static uint32_t DEPTH_MAP_W = 1024, DEPTH_MAP_H = 1024;
 

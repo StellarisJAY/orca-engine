@@ -290,6 +290,7 @@ public:
     void set_light_cast_shadow(RID light, bool shadow);
     void set_light_temperature(RID light, float temperature);
     void set_light_direction(RID light, const Vector3 &direction);
+    void set_light_distance(RID light, float distance);
     /// @brief 设置灯光强度
     /// @param light RID
     /// @param intensity 强度，>=0

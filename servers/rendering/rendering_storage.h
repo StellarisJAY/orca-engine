@@ -138,10 +138,15 @@ struct LightData
     float intensity = 1.0f;
     bool cast_shadow = false;
     bool visible = true;
+    float distance = 5.0f;
 
     uint32_t shadow_size = 1024;
     real_t shadow_range = 20.0f;
     real_t shadow_distance = 100.0f;
+
+    real_t kc = 1.0;
+    real_t kl = 0.7;
+    real_t kq = 1.8;
 
     TextureHandle depth_map;
     TextureViewHandle depth_map_view;

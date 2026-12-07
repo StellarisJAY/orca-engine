@@ -33,7 +33,8 @@ layout(set=3, binding=0) uniform LightUniforms {
     vec4 lights_position[MAX_LIGHTS];
     vec4 lights_color_intensity[MAX_LIGHTS];
     vec4 lights_direction[MAX_LIGHTS];
-    uint lights_flags[MAX_LIGHTS * 4];
+    uvec4 lights_flags[MAX_LIGHTS];
+    vec4 lights_args[MAX_LIGHTS];
 } light_uniforms;
 
 layout(location=0) out vec4 frag_color;
@@ -68,6 +69,15 @@ float GeometrySmith(float NdotV, float NdotL, float k)
     return ggx1 * ggx2;
 }
 
+// 带范围截断的灯光距离衰减系数
+float DistanceAttenuation(float d, float kc, float kl, float kq, float radius)
+{
+    float base = 1.0 / (kc + kl * d + kq * d * d);
+    float t = clamp(d / radius, 0.0, 1.0);
+    float window = 1.0 - t * t;
+    return base * window * window;
+}
+
 void main()
 {
     // 基础数据
@@ -94,21 +104,37 @@ void main()
     // 多光源处理
     for(uint i = 0; i < MAX_LIGHTS; i++) {
         uint offset = 4 * i;
-        uint light_status = light_uniforms.lights_flags[offset + LIGHT_STATUS_INDEX];
+        uint light_status = light_uniforms.lights_flags[i].x;
         if(light_status == 0)
             continue;
-        uint light_type = light_uniforms.lights_flags[offset + LIGHT_TYPE_INDEX];
-        uint cast_shadow = light_uniforms.lights_flags[offset + LIGHT_CAST_SHADOW_INDEX];
-        uint depthmap_id = light_uniforms.lights_flags[offset + LIGHT_DEPTH_MAP_ID_INDEX];
-        vec3 light_position = light_uniforms.lights_position[offset].xyz;
-        vec3 light_direction = light_uniforms.lights_direction[offset].xyz;
-        vec3 light_color = light_uniforms.lights_color_intensity[offset].rgb;
-        float light_intensity = light_uniforms.lights_color_intensity[offset].a;
+        uint light_type = light_uniforms.lights_flags[i].y;
+        uint cast_shadow = light_uniforms.lights_flags[i].z;
+        uint depthmap_id = light_uniforms.lights_flags[i].w;
+        vec3 light_position = light_uniforms.lights_position[i].xyz;
+        vec3 light_direction = light_uniforms.lights_direction[i].xyz;
+        float light_radius = light_uniforms.lights_direction[i].w;
+        vec3 light_color = light_uniforms.lights_color_intensity[i].rgb;
+        float light_intensity = light_uniforms.lights_color_intensity[i].a;
+        // 衰减参数
+        float kc = light_uniforms.lights_args[i].x;
+        float kl = light_uniforms.lights_args[i].y;
+        float kd = light_uniforms.lights_args[i].z;
+
+        // 非平行光，光照距离
+        vec3 to_light = light_position - world_position;
+        float distance_to_light = length(to_light);
+        float distance_attenuation = 1.0;
+        if(light_type != LIGHT_TYPE_DIRECTIONAL)
+        {
+            distance_attenuation = DistanceAttenuation(distance_to_light, kc, kl, kd, light_radius);
+        }
 
         // 光照方向，点光源是全向光
         vec3 L = -light_direction;
         if(light_type == LIGHT_TYPE_POINT)
-            L = light_position - world_position;
+        {
+            L = to_light;
+        }
         L = normalize(L);
 
         // 半程向量
@@ -125,8 +151,7 @@ void main()
             continue;
         }
 
-        // 有光面，走PBR渲染
-
+        // 有光面，PBR渲染
         float D = GGX(NdotH, roughness);
         vec3 F = Fresnel(VdotH, F0);
         float G = GeometrySmith(NdotV, NdotL, pow(roughness + 1.0, 2.0) / 8.0);
@@ -136,7 +161,7 @@ void main()
         // 灯光强度
         vec3 radiance = light_color * max(light_intensity, 0.0);
         // 渲染方程反射部分 
-        vec3 Lo = (Kd * f_diffuse + f_specular) * radiance * NdotL;
+        vec3 Lo = (Kd * f_diffuse + f_specular) * radiance * NdotL * distance_attenuation;
         out_color += Lo;
     }
 
