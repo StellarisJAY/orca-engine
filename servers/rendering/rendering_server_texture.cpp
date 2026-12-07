@@ -31,7 +31,7 @@ namespace
         return levels;
     }
 
-    TextureData create_texture_internal(uint32_t width, uint32_t height, uint8_t channels, bool srgb, TextureDimension dim)
+    TextureData create_texture_internal(uint32_t width, uint32_t height, uint8_t channels, bool srgb, TextureDimension dim, bool mipmap = false)
     {
         if (width == 0 || height == 0 || channels == 0 || channels > 4)
         {
@@ -49,11 +49,13 @@ namespace
         desc.usage = TextureUsage::TEXTURE_BINDING | TextureUsage::COPY_DST | TextureUsage::COPY_SRC;
         desc.samples_count = 1;
         desc.format = get_texture_format(channels, srgb);
-        desc.mip_levels = max_mip_levels(width, height); // TODO 可选mipmap
+        if (mipmap)
+            desc.mip_levels = max_mip_levels(width, height); // 可选mipmap
 
         TextureData texture_data;
         texture_data.handle = rendering_device->create_texture(desc);
-        rendering_device->generate_mip_map(texture_data.handle);
+        if (mipmap)
+            rendering_device->generate_mip_map(texture_data.handle);
         texture_data.width = width;
         texture_data.height = height;
         texture_data.channels = channels;
@@ -82,15 +84,15 @@ void RenderingServer::set_texture_image(
 {
 }
 
-RID RenderingServer::create_texture_2d(uint32_t width, uint32_t height, uint8_t channels, bool srgb)
+RID RenderingServer::create_texture_2d(uint32_t width, uint32_t height, uint8_t channels, bool srgb, bool mipmap)
 {
-    return storage.textures.create(create_texture_internal(width, height, channels, srgb, TextureDimension::Texture2D));
+    return storage.textures.create(create_texture_internal(width, height, channels, srgb, TextureDimension::Texture2D, mipmap));
 }
 
-RID RenderingServer::create_texture_3d(uint32_t width, uint32_t height, uint8_t channels, bool srgb)
+RID RenderingServer::create_texture_3d(uint32_t width, uint32_t height, uint8_t channels, bool srgb, bool mipmap)
 {
 
-    return storage.textures.create(create_texture_internal(width, height, channels, srgb, TextureDimension::Cube));
+    return storage.textures.create(create_texture_internal(width, height, channels, srgb, TextureDimension::Cube, mipmap));
 }
 
 void RenderingServer::set_texture_sampler(RID texture, bool repeat, bool linear_filter)

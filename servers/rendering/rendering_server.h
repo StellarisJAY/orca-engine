@@ -241,8 +241,8 @@ public:
         bool linear_filter,
         bool gen_mipmap);
 
-    RID create_texture_2d(uint32_t width, uint32_t height, uint8_t channels, bool srgb);
-    RID create_texture_3d(uint32_t width, uint32_t height, uint8_t channels, bool srgb);
+    RID create_texture_2d(uint32_t width, uint32_t height, uint8_t channels, bool srgb, bool mipmap=false);
+    RID create_texture_3d(uint32_t width, uint32_t height, uint8_t channels, bool srgb, bool mipmap=false);
     /// @brief 设置纹理采样
     /// @param texture
     /// @param repeat
