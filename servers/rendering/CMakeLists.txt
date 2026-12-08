@@ -18,6 +18,7 @@ add_library(orca-rendering STATIC
     rhi_validation.cpp
     shader_loader.cpp
     skybox_cube.cpp
+    texture_atlas.cpp
 )
 
 target_include_directories(orca-rendering PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})
