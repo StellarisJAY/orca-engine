@@ -9,7 +9,7 @@
 #include "rendering_device_refactor.h"
 #include <cstdint>
 #include <vector>
-#include "texture_atlas.h"
+#include "resources/texture_atlas.h"
 
 struct SceneData
 {

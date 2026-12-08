@@ -22,8 +22,6 @@ add_executable(orca-tests
 
     scene/test_scene_tree_and_node.cpp
     scene/test_node3d_transform.cpp
-
-    servers/test_skybox_cube.cpp
     servers/test_rhi_validation.cpp
 )
 

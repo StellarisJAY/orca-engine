@@ -6,7 +6,7 @@
 #include "math/projection.h"
 #include "math/vector2.h"
 #include "math/vector3.h"
-#include "texture_atlas.h"
+#include "resources/texture_atlas.h"
 
 struct DrawItem;
 

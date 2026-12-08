@@ -2,7 +2,6 @@
 #include "rendering_uniforms.h"
 #include "os/memory.h"
 #include "shader_loader.h"
-#include "skybox_cube.h"
 
 #include <algorithm>
 #include <cstdio>
