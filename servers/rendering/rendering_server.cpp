@@ -27,6 +27,12 @@ void RenderingServer::destroy()
     auto rendering_device = RenderingDeviceRefactor::get_singleton();
     rendering_device->queue_wait_idle();
 
+    if (depth_pass != nullptr)
+    {
+        depth_pass->destroy();
+        memdelete(depth_pass);
+    }
+
     if (main_pass != nullptr)
     {
         main_pass->destroy();
@@ -60,6 +66,11 @@ void RenderingServer::destroy()
 
     // 销毁灯光uniform buffer
     rendering_device->destroy_buffer(lights_buffer);
+
+    // 销毁阴影uniform资源：先绑定组/布局，再 buffer
+    rendering_device->destroy_bind_group(shadow_bind_group);
+    rendering_device->destroy_bind_group_layout(shadow_layout);
+    rendering_device->destroy_buffer(shadow_uniform_buffer);
 
     // TODO storage中的资源销毁
     // 销毁顶点缓冲
@@ -237,11 +248,22 @@ void RenderingServer::sync()
 {
 }
 
-void sync_lights_buffer(const RenderingStorage &storage, const SceneData *const scene_data, const GPUBufferHandle &lights_buffer)
+void sync_lights_buffer(const RenderingStorage &storage, const SceneData *const scene_data,
+                        const GPUBufferHandle &lights_buffer,
+                        const GPUBufferHandle &shadow_uniform_buffer,
+                        uint32_t shadow_uniform_stride)
 {
     auto rendering_device = RenderingDeviceRefactor::get_singleton();
     // 写入灯光uniforms
     LightUniforms lights;
+    // 阴影uniform：每个开启阴影的灯光占一份，按灯光 uniform_idx 定位。
+    std::vector<uint8_t> shadow_buffer;
+    const bool write_shadow = shadow_uniform_buffer.is_valid() && shadow_uniform_stride > 0;
+    if (write_shadow)
+    {
+        shadow_buffer.assign(static_cast<size_t>(shadow_uniform_stride) * MAX_LIGHTS, 0);
+    }
+
     for (const RID &rid : scene_data->lights)
     {
         const auto light = storage.lights.get_data(rid);
@@ -277,11 +299,50 @@ void sync_lights_buffer(const RenderingStorage &storage, const SceneData *const 
 
         real_t mat[16];
         light->light_space_transform.get_mat4(mat);
-        memcpy(lights.lights_view + idx * 16, mat, 16);
-        auto projection = light->light_space_projection.data;
-        memcpy(lights.lights_projection + idx * 16, light->light_space_projection.data, 16);
+        memcpy(lights.lights_view + idx * 16, mat, sizeof(mat));
+        memcpy(lights.lights_projection + idx * 16, light->light_space_projection.data, sizeof(real_t) * 16);
+
+        // 只有开启阴影的灯光才需要写阴影矩阵；关闭阴影的槽位保持为 0（不会被绘制使用）。
+        if (write_shadow && light->cast_shadow)
+        {
+            auto shadow = reinterpret_cast<ShadowUniforms *>(
+                shadow_buffer.data() + static_cast<size_t>(shadow_uniform_stride) * idx);
+            memcpy(shadow->light_space_matrix, mat, sizeof(mat));
+            memcpy(shadow->projection, light->light_space_projection.data, sizeof(real_t) * 16);
+        }
     }
     rendering_device->queue_write_buffer(lights_buffer, 0, &lights, sizeof(LightUniforms));
+    if (write_shadow)
+    {
+        rendering_device->queue_write_buffer(shadow_uniform_buffer, 0,
+                                             shadow_buffer.data(), shadow_buffer.size());
+    }
+}
+
+void sync_object_buffer(std::vector<DrawItem> &draw_items,
+                        uint32_t max_object_count,
+                        uint32_t object_uniform_stride,
+                        const GPUBufferHandle &objects_uniform_buffer)
+{
+    auto rendering_device = RenderingDeviceRefactor::get_singleton();
+    if (draw_items.size() > max_object_count)
+    {
+        draw_items.resize(max_object_count);
+    }
+    const size_t buffer_size = static_cast<size_t>(object_uniform_stride) * draw_items.size();
+    std::vector<uint8_t> object_buffer(buffer_size, 0);
+    uint32_t index = 0;
+    for (const auto &item : draw_items)
+    {
+        const size_t offset = static_cast<size_t>(object_uniform_stride) * index;
+        real_t obj_transform[16];
+        item.transform.get_mat4(obj_transform);
+        auto uniforms = reinterpret_cast<ObjectUniforms *>(object_buffer.data() + offset);
+        memcpy(uniforms->model, obj_transform, sizeof(obj_transform));
+        index++;
+    }
+    rendering_device->queue_write_buffer(objects_uniform_buffer, 0, object_buffer.data(),
+                                         object_buffer.size());
 }
 
 void RenderingServer::draw()
@@ -377,37 +438,17 @@ void RenderingServer::draw()
     // 写入frame uniform buffer
     rendering_device->queue_write_buffer(frame_uniform_buffer, 0, &frame_uniforms, sizeof(FrameUniforms));
 
+    // 同步灯光数据
     if (lights_buffer_dirty)
     {
-        sync_lights_buffer(storage, scene_data, lights_buffer);
+        sync_lights_buffer(storage, scene_data, lights_buffer, shadow_uniform_buffer, shadow_uniform_stride);
         lights_buffer_dirty = false;
     }
 
-    // 写入object uniform buffer。每个物体按 object_uniform_stride 排列，后面的
-    // 动态偏移与之一一对应（不能按 sizeof(ObjectUniforms) 紧密排列，偏移可能不满足
-    // minUniformBufferOffsetAlignment）。
-    // 写入object uniform buffer
+    // 同步物体数据
     if (!draw_items.empty())
     {
-        if (draw_items.size() > max_object_count)
-        {
-            std::printf("[WARN] RenderingServer::draw: %zu draw items exceed object uniform capacity %u, "
-                        "extra items are skipped\n",
-                        draw_items.size(), max_object_count);
-            draw_items.resize(max_object_count);
-        }
-        std::vector<uint8_t> object_buffer(
-            static_cast<size_t>(object_uniform_stride) * draw_items.size(), 0);
-        uint32_t index = 0;
-        for (const auto &item : draw_items)
-        {
-            real_t obj_transform[16];
-            item.transform.get_mat4(obj_transform);
-            auto uniforms = reinterpret_cast<ObjectUniforms *>(object_buffer.data() + static_cast<size_t>(object_uniform_stride) * index);
-            memcpy(uniforms->model, obj_transform, sizeof(obj_transform));
-        }
-        rendering_device->queue_write_buffer(objects_uniform_buffer, 0, object_buffer.data(),
-                                             object_buffer.size());
+        sync_object_buffer(draw_items, max_object_count, object_uniform_stride, objects_uniform_buffer);
     }
 
     encoder = rendering_device->create_command_encoder();
@@ -419,6 +460,7 @@ void RenderingServer::draw()
         .frame_obj_bind_group = frame_obj_bind_group,
         .frame_objects_layout = frame_objects_layout,
         .material_layout = material_layout,
+        .object_uniform_stride = object_uniform_stride,
         .gbuffer_bind_group = gbuffer_bind_group,
         .gbuffer_bg_layout = gbuffer_bg_layout,
         .g_position = g_position_view,
@@ -426,8 +468,36 @@ void RenderingServer::draw()
         .g_metallic_roughness = g_metallic_roughness_view,
         .g_albedo = g_albedo_view,
         .lights_buffer = lights_buffer,
+        .lights_depthmap_atlas = lights_depth_atlas.get_texture_view(),
+        .shadow_uniform_buffer = shadow_uniform_buffer,
+        .shadow_bind_group = shadow_bind_group,
+        .shadow_layout = shadow_layout,
+        .shadow_uniform_stride = shadow_uniform_stride,
     };
+
+    // 阴影深度图：每个开启阴影的灯光绘制到 atlas 中自己的槽位
+    const uint32_t atlas_columns = std::max<uint32_t>(1, lights_depth_atlas.get_columns());
+    bool first_shadow_light = true;
+    for (const RID &light_rid : scene_data->lights)
+    {
+        const LightData *light_data = storage.lights.get_data(light_rid);
+        if (light_data == nullptr || !light_data->cast_shadow)
+            continue;
+
+        const uint32_t entry_index = light_data->depthmap_entry.get_index();
+        DepthMapPassData depth_data;
+        // 当前灯光在atlas中的位置
+        depth_data.light_viewport_x = (entry_index % atlas_columns) * DEPTH_MAP_W;
+        depth_data.light_viewport_y = (entry_index / atlas_columns) * DEPTH_MAP_H;
+        depth_data.shadow_uniform_offset = light_data->uniform_idx * shadow_uniform_stride;
+        depth_data.clear_atlas = first_shadow_light;
+        first_shadow_light = false;
+        depth_pass->process(context, draw_items, &depth_data);
+    }
+
+    // GBuffer Pass
     gbuffer_pass->process(context, draw_items, nullptr);
+    // Main Pass 延迟渲染
     main_pass->process(context, draw_items, nullptr);
 
     const auto command_buffer = rendering_device->encoder_finish(encoder);

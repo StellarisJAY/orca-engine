@@ -58,7 +58,14 @@ bool RenderingServer::init()
     context.gbuffer_bg_layout = gbuffer_bg_layout;
     context.gbuffer_bind_group = gbuffer_bind_group;
     context.lights_buffer = lights_buffer;
+    context.shadow_uniform_buffer = shadow_uniform_buffer;
+    context.shadow_bind_group = shadow_bind_group;
+    context.shadow_layout = shadow_layout;
+    context.shadow_uniform_stride = shadow_uniform_stride;
     context.lights_depthmap_atlas = lights_depth_atlas.get_texture_view();
+
+    depth_pass = memnew(RenderingDepthMapPass);
+    depth_pass->init(context);
 
     main_pass = memnew(RenderingMainPass);
     main_pass->init(context);
@@ -287,6 +294,62 @@ bool RenderingServer::init_lights_resources()
     atlas_desc.entry_width = DEPTH_MAP_W;
     atlas_desc.entry_height = DEPTH_MAP_H;
     lights_depth_atlas.init(atlas_desc);
-    
+
+    // 阴影uniform buffer。每个灯光一份 ShadowUniforms，按动态偏移选取；
+    // 与 object uniform 一样按 minUniformBufferOffsetAlignment 对齐后紧密排列。
+    const uint64_t shadow_alignment =
+        std::max<uint64_t>(1, rendering_device->get_min_uniform_buffer_offset_alignment());
+    shadow_uniform_stride = static_cast<uint32_t>(
+        (sizeof(ShadowUniforms) + shadow_alignment - 1) / shadow_alignment * shadow_alignment);
+
+    GPUBufferDesc shadow_uniform_desc;
+    shadow_uniform_desc.label = "shadow-uniform";
+    shadow_uniform_desc.usage = GPUBufferUsage::COPY_DST | GPUBufferUsage::UNIFORM;
+    shadow_uniform_desc.size = static_cast<uint64_t>(shadow_uniform_stride) * MAX_LIGHTS;
+    shadow_uniform_buffer = rendering_device->create_buffer(shadow_uniform_desc);
+    if (!shadow_uniform_buffer.is_valid())
+    {
+        std::printf("[ERROR] RenderingServer::init: failed to create shadow_uniform_buffer\n");
+        return false;
+    }
+    std::vector<uint8_t> shadow_zeros(static_cast<size_t>(shadow_uniform_desc.size), 0);
+    rendering_device->queue_write_buffer(shadow_uniform_buffer, 0, shadow_zeros.data(), shadow_zeros.size());
+
+    // 阴影uniform绑定组布局：set=1, binding=0，按灯光使用动态偏移
+    BindGroupLayoutDesc shadow_layout_desc;
+    shadow_layout_desc.label = "shadow";
+    shadow_layout_desc.entries.emplace_back(BindGroupLayoutEntry{
+        .binding = 0,
+        .visibility = ShaderStage::VERTEX,
+        .type = BindingType::UniformBuffer,
+        .name = "shadow",
+        .min_binding_size = sizeof(ShadowUniforms),
+        .has_dynamic_offset = true,
+    });
+    shadow_layout = rendering_device->create_bind_group_layout(shadow_layout_desc);
+    if (!shadow_layout.is_valid())
+    {
+        std::printf("[ERROR] RenderingServer::init: failed to create shadow_layout\n");
+        return false;
+    }
+
+    BindGroupDesc shadow_bg_desc;
+    shadow_bg_desc.label = "shadow";
+    shadow_bg_desc.layout = shadow_layout;
+    shadow_bg_desc.entries.emplace_back(BindGroupEntry{
+        .binding = 0,
+        .resource = BindingResource{
+            .type = BindingType::UniformBuffer,
+            .buffer = shadow_uniform_buffer,
+            .size = sizeof(ShadowUniforms),
+        },
+    });
+    shadow_bind_group = rendering_device->create_bind_group(shadow_bg_desc);
+    if (!shadow_bind_group.is_valid())
+    {
+        std::printf("[ERROR] RenderingServer::init: failed to create shadow_bind_group\n");
+        return false;
+    }
+
     return true;
 }

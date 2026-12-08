@@ -43,6 +43,14 @@ struct RenderPassContext
     GPUBufferHandle lights_buffer;
     /// @brief 灯光深度图atlas
     TextureViewHandle lights_depthmap_atlas;
+    /// @brief 阴影uniform buffer
+    GPUBufferHandle shadow_uniform_buffer;
+    /// @brief 阴影uniform绑定组
+    BindGroupHandle shadow_bind_group;
+    /// @brief 阴影uniform绑定组布局
+    BindGroupLayoutHandle shadow_layout;
+    /// @brief 单个阴影uniform在buffer中的跨度
+    uint32_t shadow_uniform_stride = 0;
 };
 
 class RenderingPass
@@ -72,6 +80,16 @@ private:
     SamplerHandle depthmap_sampler;
 };
 
+struct DepthMapPassData
+{
+    uint32_t light_viewport_x = 0;
+    uint32_t light_viewport_y = 0;
+    /// @brief 当前灯光阴影uniform在 shadow buffer 中的动态偏移
+    uint32_t shadow_uniform_offset = 0;
+    /// @brief 是否清空整个阴影 atlas（只有本帧第一个阴影灯光需要）
+    bool clear_atlas = true;
+};
+
 class RenderingDepthMapPass: public RenderingPass
 {
 public:
@@ -79,6 +97,7 @@ public:
     void process(const RenderPassContext &context, const std::vector<DrawItem> &draw_items, void *custom_data) override;
     void destroy() override;
 private:
+    PipelineLayoutHandle pipeline_layout;
     RenderPipelineHandle depthmap_pipeline;
     ShaderHandle vertex_shader;
     ShaderHandle fragment_shader;

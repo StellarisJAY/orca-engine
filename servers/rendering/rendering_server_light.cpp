@@ -101,28 +101,32 @@ void RenderingServer::set_light_scene(RID light, RID scene)
                 return;
         }
         scene_data->lights.push_back(light);
+        lights_buffer_dirty = true;
     }
 }
 
 void RenderingServer::set_light_cast_shadow(RID light, bool shadow)
 {
-    auto rendering_device = RenderingDeviceRefactor::get_singleton();
     auto light_data = storage.lights.get_data(light);
     if (light_data == nullptr)
         return;
-    if (light_data->cast_shadow && shadow)
+    if (light_data->cast_shadow == shadow)
         return;
-    // 关闭阴影，销毁灯光深度图
-    if (light_data->cast_shadow && !shadow)
-    {
-        lights_depth_atlas.dealloc(light_data->depthmap_entry);
-        return;
-    }
-    // 开启阴影，创建灯光深度图
     if (shadow)
     {
+        // 开启阴影，创建灯光深度图
         light_data->depthmap_entry = lights_depth_atlas.alloc();
+        light_data->cast_shadow = true;
     }
+    else
+    {
+        // 关闭阴影，释放灯光深度图
+        lights_depth_atlas.dealloc(light_data->depthmap_entry);
+        light_data->depthmap_entry = TextureAtlasEntry();
+        light_data->cast_shadow = false;
+    }
+    // 阴影矩阵需要重新写入 shadow uniform buffer
+    lights_buffer_dirty = true;
 }
 
 void RenderingServer::set_light_temperature(RID light, float temperature)

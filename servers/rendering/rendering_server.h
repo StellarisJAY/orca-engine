@@ -80,7 +80,16 @@ private:
     bool lights_buffer_dirty = false;
     /// @brief 灯光深度图atlas
     TextureAtlas lights_depth_atlas;
+    /// @brief 阴影uniform buffer
+    GPUBufferHandle shadow_uniform_buffer;
+    /// @brief 阴影uniform在buffer中的跨度（按 minUniformBufferOffsetAlignment 对齐）
+    uint32_t shadow_uniform_stride = 0;
+    /// @brief 阴影uniform绑定组布局
+    BindGroupLayoutHandle shadow_layout;
+    /// @brief 阴影uniform绑定组
+    BindGroupHandle shadow_bind_group;
 
+    RenderingPass *depth_pass = nullptr;
     RenderingPass *main_pass = nullptr;
     RenderingPass *gbuffer_pass = nullptr;
 

@@ -28,6 +28,10 @@ layout(set=2, binding=4) uniform texture2D gbuffer_albedo;
 #define LIGHT_TYPE_SPOT 1
 #define LIGHT_TYPE_POINT 2
 
+#define DEPTHMAP_ATLAS_SIZE 4096
+#define DEPTHMAP_W 512
+#define DEPTHMAP_H 512
+
 // group=3 binding=0 lights
 layout(set=3, binding=0) uniform LightUniforms {
     vec4 lights_position[MAX_LIGHTS];
@@ -39,7 +43,7 @@ layout(set=3, binding=0) uniform LightUniforms {
     mat4 lights_projection[MAX_LIGHTS];// 灯光投影变换
 } light_uniforms;
 // group=3 binding=1 lights 深度图图集
-layout(set=3, binding=2) uniform sampler2D light_depthmap_atlas;
+layout(set=3, binding=1) uniform sampler2D light_depthmap_atlas;
 
 layout(location=0) out vec4 frag_color;
 
@@ -80,6 +84,33 @@ float DistanceAttenuation(float d, float kc, float kl, float kq, float radius)
     float t = clamp(d / radius, 0.0, 1.0);
     float window = 1.0 - t * t;
     return base * window * window;
+}
+
+// 阴影采样
+float ShadowMap(vec3 world_position, mat4 light_view, mat4 light_proj, uint idx, float NdotL)
+{
+    vec4 light_space_pos = light_proj * light_view * vec4(world_position, 1.0);
+    vec3 pos = light_space_pos.xyz / light_space_pos.w;
+    pos = pos * 0.5 + 0.5;
+    float depth = pos.z;
+    uint cols = DEPTHMAP_ATLAS_SIZE / DEPTHMAP_W;
+    vec2 off = vec2(idx / cols, idx % cols) * vec2(DEPTHMAP_W, DEPTHMAP_H);
+    float texture_depth = texture(light_depthmap_atlas, pos.xy + off).r;
+
+    float bias = max(0.05 * (1.0 - NdotL), 0.005);
+    float shadow = 0.0;
+    vec2 texelSize = 1.0 / vec2(DEPTHMAP_ATLAS_SIZE, DEPTHMAP_ATLAS_SIZE);
+    for(int x = -1; x <= 1; ++x)
+    {
+        for(int y = -1; y <= 1; ++y)
+        {
+            float pcfDepth = texture(light_depthmap_atlas, off + pos.xy + vec2(x, y) * texelSize).r; 
+            shadow += depth - bias > pcfDepth ? 1.0 : 0.0;        
+        }    
+    }
+    shadow /= 9.0;
+
+    return shadow;
 }
 
 void main()
@@ -123,6 +154,9 @@ void main()
         float kc = light_uniforms.lights_args[i].x;
         float kl = light_uniforms.lights_args[i].y;
         float kd = light_uniforms.lights_args[i].z;
+        // 光照空间变换
+        mat4 light_space_view = light_uniforms.lights_view[i];
+        mat4 light_space_proj = light_uniforms.lights_projection[i];
 
         // 非平行光，光照距离
         vec3 to_light = light_position - world_position;
@@ -166,7 +200,8 @@ void main()
         vec3 radiance = light_color * max(light_intensity, 0.0);
         // 渲染方程反射部分 
         vec3 Lo = (Kd * f_diffuse + f_specular) * radiance * NdotL * distance_attenuation;
-        out_color += Lo;
+        float shadow = ShadowMap(world_position, light_space_view, light_space_proj, depthmap_id, NdotL);
+        out_color += Lo * (1.0 - shadow);
     }
 
     frag_color = vec4(out_color, 1.0);
