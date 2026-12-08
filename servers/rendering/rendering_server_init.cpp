@@ -46,9 +46,6 @@ bool RenderingServer::init()
     if (!init_default_resources())
         return false;
 
-    // TODO
-    // bindGroup layout：灯光
-
     RenderPassContext context;
     context.frame_obj_bind_group = frame_obj_bind_group;
     context.frame_uniform_buffer = frame_uniform_buffer;
@@ -61,6 +58,7 @@ bool RenderingServer::init()
     context.gbuffer_bg_layout = gbuffer_bg_layout;
     context.gbuffer_bind_group = gbuffer_bind_group;
     context.lights_buffer = lights_buffer;
+    context.lights_depthmap_atlas = lights_depth_atlas.get_texture_view();
 
     main_pass = memnew(RenderingMainPass);
     main_pass->init(context);
@@ -267,6 +265,7 @@ bool RenderingServer::init_frame_object_uniforms()
 
 bool RenderingServer::init_lights_resources()
 {
+    // 灯光uniform buffer
     light_uniform_indices.resize(MAX_LIGHTS);
     std::fill(light_uniform_indices.begin(), light_uniform_indices.end(), false);
     
@@ -279,5 +278,15 @@ bool RenderingServer::init_lights_resources()
 
     LightUniforms buffer;
     rendering_device->queue_write_buffer(lights_buffer, 0, &buffer, sizeof(LightUniforms));
+    
+    // 灯光深度图atlas
+    TextureAtlasDesc atlas_desc;
+    atlas_desc.format = Format::Depth32Float;
+    atlas_desc.width = DEPTH_MAP_ATLAS_SIZE;
+    atlas_desc.height = DEPTH_MAP_ATLAS_SIZE;
+    atlas_desc.entry_width = DEPTH_MAP_W;
+    atlas_desc.entry_height = DEPTH_MAP_H;
+    lights_depth_atlas.init(atlas_desc);
+    
     return true;
 }

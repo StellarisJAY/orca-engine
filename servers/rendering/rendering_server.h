@@ -6,6 +6,7 @@
 #include "math/projection.h"
 #include "math/vector2.h"
 #include "math/vector3.h"
+#include "texture_atlas.h"
 
 struct DrawItem;
 
@@ -77,6 +78,8 @@ private:
     GPUBufferHandle lights_buffer; 
     /// @brief 灯光uninform buffer是否需要同步
     bool lights_buffer_dirty = false;
+    /// @brief 灯光深度图atlas
+    TextureAtlas lights_depth_atlas;
 
     RenderingPass *main_pass = nullptr;
     RenderingPass *gbuffer_pass = nullptr;
@@ -295,6 +298,7 @@ public:
     /// @param light RID
     /// @param intensity 强度，>=0
     void set_light_intensity(RID light, float intensity);
+    void free_light(RID light);
 
     void free(RID rid);
     void sync(); // 同步指令

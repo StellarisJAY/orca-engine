@@ -67,9 +67,7 @@ void RenderingDepthMapPass::process(const RenderPassContext &context, const std:
     RenderPassDesc pass_desc;
     pass_desc.width = DEPTH_MAP_W;
     pass_desc.height = DEPTH_MAP_H;
-    pass_desc.depth_attachments.emplace_back(DepthAttachmentDesc{
-        .view = light_data->depth_map_view,
-    });
+    
     auto render_pass = rendering_device->encoder_begin_render_pass(context.encoder, pass_desc);
     rendering_device->pass_set_pipeline(render_pass, depthmap_pipeline);
     rendering_device->pass_set_bind_group(render_pass, 0, context.frame_obj_bind_group);

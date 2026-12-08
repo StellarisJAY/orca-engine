@@ -115,28 +115,13 @@ void RenderingServer::set_light_cast_shadow(RID light, bool shadow)
     // 关闭阴影，销毁灯光深度图
     if (light_data->cast_shadow && !shadow)
     {
-        if (light_data->depth_map_view.is_valid())
-            rendering_device->destroy_texture_view(light_data->depth_map_view);
-        if (light_data->depth_map.is_valid())
-            rendering_device->destroy_texture(light_data->depth_map);
+        lights_depth_atlas.dealloc(light_data->depthmap_entry);
         return;
     }
     // 开启阴影，创建灯光深度图
     if (shadow)
     {
-        const auto depth_map = rendering_device->create_texture(TextureDescRefactor{
-            .dim = TextureDimension::Texture2D, // TODO 点光源的立方体贴图
-            .format = Format::Depth32Float,
-            .width = DEPTH_MAP_W,
-            .height = DEPTH_MAP_H,
-            .usage = TextureUsage::RENDER_ATTACHMENT,
-        });
-        const auto depth_map_view = rendering_device->create_texture_view(depth_map, TextureViewDesc{
-                                                                                         .dim = TextureViewDimension::Texture2D,
-                                                                                         .aspect = TextureAspect::DepthOnly,
-                                                                                     });
-        light_data->depth_map = depth_map;
-        light_data->depth_map_view = depth_map_view;
+        light_data->depthmap_entry = lights_depth_atlas.alloc();
     }
 }
 
@@ -181,4 +166,12 @@ void RenderingServer::set_light_intensity(RID light, float intensity)
         lights_buffer_dirty = true;
         light_data->intensity = std::max(0.0f, intensity);
     }
+}
+
+void RenderingServer::free_light(RID light)
+{
+    auto rendering_device = RenderingDeviceRefactor::get_singleton();
+    auto light_data = storage.lights.get_data(light);
+    if(light_data == nullptr)
+        return;
 }

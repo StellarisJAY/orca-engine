@@ -9,6 +9,7 @@
 #include "rendering_device_refactor.h"
 #include <cstdint>
 #include <vector>
+#include "texture_atlas.h"
 
 struct SceneData
 {
@@ -148,8 +149,8 @@ struct LightData
     real_t kl = 0.7;
     real_t kq = 1.8;
 
-    TextureHandle depth_map;
-    TextureViewHandle depth_map_view;
+    // 阴影深度图
+    TextureAtlasEntry depthmap_entry;
 };
 
 struct ShaderData

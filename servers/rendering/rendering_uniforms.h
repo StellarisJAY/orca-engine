@@ -44,23 +44,29 @@ static constexpr uint32_t MAX_LIGHTS = 128;
 struct alignas(16) LightUniforms
 {
     /// @brief 灯光位置
-    real_t light_position[4 * MAX_LIGHTS] = {0};        // x,y,z,0
-    
+    real_t light_position[4 * MAX_LIGHTS] = {0}; // x,y,z,0
+
     /// @brief 颜色+强度
     real_t light_color_intensity[4 * MAX_LIGHTS] = {0}; // rgb+intensity
-    
-    /// @brief 方向+最大距离
-    real_t light_direction_distance[4 * MAX_LIGHTS] = {0};       // x,y,z,d
-    
-    /// @brief 开关标记 + 类型标记 + 是否开启阴影 + 阴影深度图id
-    uint32_t flags[4 * MAX_LIGHTS] = {0};               // on/off + type + cast_shadow + depth map
 
-    real_t lights_args[4*MAX_LIGHTS] = {0}; // 自定义参数，不同类型灯光可能不同
+    /// @brief 方向+最大距离
+    real_t light_direction_distance[4 * MAX_LIGHTS] = {0}; // x,y,z,d
+
+    /// @brief 开关标记 + 类型标记 + 是否开启阴影 + 阴影深度图id
+    uint32_t flags[4 * MAX_LIGHTS] = {0}; // on/off + type + cast_shadow + depth map
+
+    real_t lights_args[4 * MAX_LIGHTS] = {0}; // 自定义参数，不同类型灯光可能不同
+
+    /// @brief 灯光空间变换，用于阴影采样
+    real_t lights_view[16 * MAX_LIGHTS] = {0};
+    /// @brief 灯光投影变换，用于阴影采样
+    real_t lights_projection[16 * MAX_LIGHTS] = {0};
 };
 
-static_assert(sizeof(LightUniforms) == 10240);
+static_assert(sizeof(LightUniforms) == 26624);
 
-constexpr static uint32_t DEPTH_MAP_W = 1024, DEPTH_MAP_H = 1024;
+constexpr static uint32_t DEPTH_MAP_ATLAS_SIZE = 2048;
+constexpr static uint32_t DEPTH_MAP_W = 512, DEPTH_MAP_H = 512;
 
 struct alignas(16) ShadowUniforms
 {

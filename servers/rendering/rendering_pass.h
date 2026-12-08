@@ -41,6 +41,8 @@ struct RenderPassContext
 
     /// @brief 灯光uniform buffer
     GPUBufferHandle lights_buffer;
+    /// @brief 灯光深度图atlas
+    TextureViewHandle lights_depthmap_atlas;
 };
 
 class RenderingPass
@@ -66,6 +68,8 @@ private:
     BindGroupLayoutHandle lights_bg_layout;
     /// @brief 灯光bindgroup
     BindGroupHandle lights_bind_group;
+    /// @brief 灯光深度图采样
+    SamplerHandle depthmap_sampler;
 };
 
 class RenderingDepthMapPass: public RenderingPass

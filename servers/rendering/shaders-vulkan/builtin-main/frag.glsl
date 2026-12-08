@@ -35,7 +35,11 @@ layout(set=3, binding=0) uniform LightUniforms {
     vec4 lights_direction[MAX_LIGHTS];
     uvec4 lights_flags[MAX_LIGHTS];
     vec4 lights_args[MAX_LIGHTS];
+    mat4 lights_view[MAX_LIGHTS]; // 灯光空间变换
+    mat4 lights_projection[MAX_LIGHTS];// 灯光投影变换
 } light_uniforms;
+// group=3 binding=1 lights 深度图图集
+layout(set=3, binding=2) uniform sampler2D light_depthmap_atlas;
 
 layout(location=0) out vec4 frag_color;
 

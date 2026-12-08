@@ -72,6 +72,15 @@ void RenderingServer::destroy()
         }
     }
     storage.meshes.clear();
+
+    // 销毁灯光
+    storage.lights.for_each([this](RID rid, const LightData &data)
+                            { this->free_light(rid); });
+    storage.lights.clear();
+
+    // 销毁阴影图集
+    lights_depth_atlas.destroy();
+
     // 销毁材质
     storage.materials.for_each([this](RID rid, const MaterialData &data)
                                { this->free_material(rid); });
@@ -260,10 +269,17 @@ void sync_lights_buffer(const RenderingStorage &storage, const SceneData *const 
         lights.flags[offset + 0] = 1;
         lights.flags[offset + 1] = light->type;
         lights.flags[offset + 2] = light->cast_shadow ? 1 : 0;
+        lights.flags[offset + 3] = light->depthmap_entry.get_index();
 
         lights.lights_args[offset + 0] = light->kc;
         lights.lights_args[offset + 1] = light->kl;
         lights.lights_args[offset + 2] = light->kq;
+
+        real_t mat[16];
+        light->light_space_transform.get_mat4(mat);
+        memcpy(lights.lights_view + idx * 16, mat, 16);
+        auto projection = light->light_space_projection.data;
+        memcpy(lights.lights_projection + idx * 16, light->light_space_projection.data, 16);
     }
     rendering_device->queue_write_buffer(lights_buffer, 0, &lights, sizeof(LightUniforms));
 }

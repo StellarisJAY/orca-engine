@@ -36,6 +36,11 @@ void RenderingMainPass::init(const RenderPassContext &context)
 {
     auto rendering_device = RenderingDeviceRefactor::get_singleton();
 
+    SamplerDesc depthmap_sampler_desc;
+    depthmap_sampler_desc.compare_enable = true;
+    depthmap_sampler_desc.compare_op = CompareFunction::LessEqual;
+    depthmap_sampler = rendering_device->create_sampler(depthmap_sampler_desc);
+
     // 灯光bindGroup
     BindGroupDesc lights_bg_desc;
     lights_bg_desc.label = "main-lights";
@@ -46,12 +51,27 @@ void RenderingMainPass::init(const RenderPassContext &context)
             .buffer = context.lights_buffer,
         },
     });
+    // 灯光深度图
+    lights_bg_desc.entries.emplace_back(BindGroupEntry{
+        .binding = 1,
+        .resource = {
+            .type = BindingType::DepthTexture,
+            .texture_view = context.lights_depthmap_atlas,
+            .sampler = depthmap_sampler,
+        },
+    });
     BindGroupLayoutDesc lights_layout;
     lights_layout.label = "main-lights";
     lights_layout.entries.emplace_back(BindGroupLayoutEntry{
         .binding = 0,
         .visibility = ShaderStage::FRAGMENT,
         .type = BindingType::UniformBuffer,
+    });
+    // 灯光深度图
+    lights_layout.entries.emplace_back(BindGroupLayoutEntry{
+        .binding = 1,
+        .visibility = ShaderStage::FRAGMENT,
+        .type = BindingType::DepthTexture,
     });
     lights_bg_layout = rendering_device->create_bind_group_layout(lights_layout);
     lights_bg_desc.layout = lights_bg_layout;
@@ -134,6 +154,7 @@ void RenderingMainPass::destroy()
     rendering_device->destroy_pipeline_layout(main_pipeline_layout);
     rendering_device->destroy_bind_group(lights_bind_group);
     rendering_device->destroy_bind_group_layout(lights_bg_layout);
+    rendering_device->destroy_sampler(depthmap_sampler);
     rendering_device->destroy_shader_module(main_vertex_shader);
     rendering_device->destroy_shader_module(main_fragment_shader);
 }
