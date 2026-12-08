@@ -233,9 +233,6 @@ void RenderingServer::free(RID rid)
     case RIDType::Skybox:
         storage.skyboxes.free(rid);
         break;
-    case RIDType::Shader:
-        storage.shaders.free(rid);
-        break;
     case RIDType::Light:
         storage.lights.free(rid);
         break;

@@ -36,7 +36,14 @@ void RenderingMainPass::init(const RenderPassContext &context)
 {
     auto rendering_device = RenderingDeviceRefactor::get_singleton();
 
+    // 阴影 atlas 使用比较采样器：shader 里声明为 sampler2DShadow，由硬件执行
     SamplerDesc depthmap_sampler_desc;
+    depthmap_sampler_desc.address_u = AddressMode::ClampToEdge;
+    depthmap_sampler_desc.address_v = AddressMode::ClampToEdge;
+    depthmap_sampler_desc.address_w = AddressMode::ClampToEdge;
+    depthmap_sampler_desc.mag_filter = FilterMode::Nearest;
+    depthmap_sampler_desc.min_filter = FilterMode::Nearest;
+    depthmap_sampler_desc.mipmap_filter = FilterMode::Nearest;
     depthmap_sampler_desc.compare_enable = true;
     depthmap_sampler_desc.compare_op = CompareFunction::LessEqual;
     depthmap_sampler = rendering_device->create_sampler(depthmap_sampler_desc);

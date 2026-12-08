@@ -28,7 +28,7 @@ layout(set=2, binding=4) uniform texture2D gbuffer_albedo;
 #define LIGHT_TYPE_SPOT 1
 #define LIGHT_TYPE_POINT 2
 
-#define DEPTHMAP_ATLAS_SIZE 4096
+#define DEPTHMAP_ATLAS_SIZE 2048
 #define DEPTHMAP_W 512
 #define DEPTHMAP_H 512
 
@@ -43,7 +43,9 @@ layout(set=3, binding=0) uniform LightUniforms {
     mat4 lights_projection[MAX_LIGHTS];// 灯光投影变换
 } light_uniforms;
 // group=3 binding=1 lights 深度图图集
-layout(set=3, binding=1) uniform sampler2D light_depthmap_atlas;
+// 用比较采样器（compareEnable = true）：texture() 直接返回硬件比较结果 0/1，
+// 不做手写 PCF，避免把比较结果当成原始深度值使用。
+layout(set=3, binding=1) uniform sampler2DShadow light_depthmap_atlas;
 
 layout(location=0) out vec4 frag_color;
 
@@ -86,31 +88,36 @@ float DistanceAttenuation(float d, float kc, float kl, float kq, float radius)
     return base * window * window;
 }
 
-// 阴影采样
+// 阴影采样（硬阴影）：一次硬件比较采样，返回 "是否被遮挡"。
 float ShadowMap(vec3 world_position, mat4 light_view, mat4 light_proj, uint idx, float NdotL)
 {
     vec4 light_space_pos = light_proj * light_view * vec4(world_position, 1.0);
     vec3 pos = light_space_pos.xyz / light_space_pos.w;
-    pos = pos * 0.5 + 0.5;
-    float depth = pos.z;
+
+    // 阴影投影已经转换为 Vulkan 的 NDC z ∈ [0, 1]，pos.z 就是深度图里存储的值。
+    // 深度 pass 的顶点 shader 做了 gl_Position.y = -gl_Position.y（Vulkan NDC y 向下），
+    // 因此从 NDC 转 UV 时 V 必须一起翻转，才能和深度图的行方向对齐。
+    vec2 uv = pos.xy * vec2(0.5, -0.5) + 0.5;
+    // 超出灯光投影覆盖范围（xy 或 near/far）时不产生阴影：否则 clamp 采样可能
+    // 落到 atlas 的其它 tile，或被 hardware compare 误判为处于阴影。
+    if (any(lessThan(uv, vec2(0.0))) || any(greaterThan(uv, vec2(1.0))) ||
+        pos.z < 0.0 || pos.z > 1.0)
+        return 0.0;
+
+    // atlas 偏移要用归一化 UV（不是纹素），并且 x 对应列、y 对应行。
+    // uv 是当前 tile 内部的 [0,1] 坐标，必须先按 tile 占 atlas 的比例缩放，再加上
+    // tile 在 atlas 中的原点；否则单灯时也会采样到 tile 之外的区域。
     uint cols = DEPTHMAP_ATLAS_SIZE / DEPTHMAP_W;
-    vec2 off = vec2(idx / cols, idx % cols) * vec2(DEPTHMAP_W, DEPTHMAP_H);
-    float texture_depth = texture(light_depthmap_atlas, pos.xy + off).r;
+    vec2 tile_scale = vec2(float(DEPTHMAP_W) / float(DEPTHMAP_ATLAS_SIZE),
+                           float(DEPTHMAP_H) / float(DEPTHMAP_ATLAS_SIZE));
+    vec2 atlas_offset = vec2(float(idx % cols), float(idx / cols)) * tile_scale;
+    vec2 atlas_uv = uv * tile_scale + atlas_offset;
 
+    // 深度偏移用于抑制自阴影（shadow acne）。
     float bias = max(0.05 * (1.0 - NdotL), 0.005);
-    float shadow = 0.0;
-    vec2 texelSize = 1.0 / vec2(DEPTHMAP_ATLAS_SIZE, DEPTHMAP_ATLAS_SIZE);
-    for(int x = -1; x <= 1; ++x)
-    {
-        for(int y = -1; y <= 1; ++y)
-        {
-            float pcfDepth = texture(light_depthmap_atlas, off + pos.xy + vec2(x, y) * texelSize).r; 
-            shadow += depth - bias > pcfDepth ? 1.0 : 0.0;        
-        }    
-    }
-    shadow /= 9.0;
-
-    return shadow;
+    // compare_op = LessEqual：ref <= stored 时返回 1（受光），否则返回 0（阴影）。
+    float lit = texture(light_depthmap_atlas, vec3(atlas_uv, pos.z - bias));
+    return 1.0 - lit;
 }
 
 void main()
@@ -138,7 +145,6 @@ void main()
 
     // 多光源处理
     for(uint i = 0; i < MAX_LIGHTS; i++) {
-        uint offset = 4 * i;
         uint light_status = light_uniforms.lights_flags[i].x;
         if(light_status == 0)
             continue;
@@ -200,7 +206,9 @@ void main()
         vec3 radiance = light_color * max(light_intensity, 0.0);
         // 渲染方程反射部分 
         vec3 Lo = (Kd * f_diffuse + f_specular) * radiance * NdotL * distance_attenuation;
-        float shadow = ShadowMap(world_position, light_space_view, light_space_proj, depthmap_id, NdotL);
+        float shadow = 0.0;
+        if(cast_shadow == 1)
+            shadow = ShadowMap(world_position, light_space_view, light_space_proj, depthmap_id, NdotL);
         out_color += Lo * (1.0 - shadow);
     }
 

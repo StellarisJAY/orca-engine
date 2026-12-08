@@ -68,8 +68,9 @@ void RenderingDepthMapPass::init(const RenderPassContext &context)
 void RenderingDepthMapPass::process(const RenderPassContext &context, const std::vector<DrawItem> &draw_items, void *custom_data)
 {
     auto rendering_device = RenderingDeviceRefactor::get_singleton();
-    auto data = static_cast<DepthMapPassData*>(custom_data);
-    if(!data) throw std::runtime_error("invalid depth pass data");
+    auto data = static_cast<DepthMapPassData *>(custom_data);
+    if (!data)
+        throw std::runtime_error("invalid depth pass data");
 
     RenderPassDesc pass_desc;
     pass_desc.width = DEPTH_MAP_ATLAS_SIZE;
@@ -89,7 +90,7 @@ void RenderingDepthMapPass::process(const RenderPassContext &context, const std:
     rendering_device->pass_set_bind_group(render_pass, 1, context.shadow_bind_group, &shadow_offset, 1);
 
     uint32_t item_idx = 0;
-    for(const auto& item : draw_items)
+    for (const auto &item : draw_items)
     {
         // set 0 的物体 uniform 按 draw item 使用动态偏移
         const uint32_t object_offset = item_idx * context.object_uniform_stride;
@@ -105,12 +106,8 @@ void RenderingDepthMapPass::process(const RenderPassContext &context, const std:
 void RenderingDepthMapPass::destroy()
 {
     auto rendering_device = RenderingDeviceRefactor::get_singleton();
-    if(depthmap_pipeline.is_valid())
-        rendering_device->destroy_render_pipeline(depthmap_pipeline);
-    if(pipeline_layout.is_valid())
-        rendering_device->destroy_pipeline_layout(pipeline_layout);
-    if(vertex_shader.is_valid())
-        rendering_device->destroy_shader_module(vertex_shader);
-    if(fragment_shader.is_valid())
-        rendering_device->destroy_shader_module(fragment_shader);
+    rendering_device->destroy_render_pipeline(depthmap_pipeline);
+    rendering_device->destroy_pipeline_layout(pipeline_layout);
+    rendering_device->destroy_shader_module(vertex_shader);
+    rendering_device->destroy_shader_module(fragment_shader);
 }

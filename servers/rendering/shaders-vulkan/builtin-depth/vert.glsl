@@ -16,4 +16,5 @@ void main()
 {
     // 从灯光位置观察世界
     gl_Position = shadow_uniform.light_space_proj * shadow_uniform.light_space_view * object_uniform.model * vec4(a_position, 1.0);
+    gl_Position.y = -gl_Position.y;
 }

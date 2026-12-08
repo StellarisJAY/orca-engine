@@ -141,7 +141,6 @@ struct LightData
     bool visible = true;
     float distance = 5.0f;
 
-    uint32_t shadow_size = 1024;
     real_t shadow_range = 20.0f;
     real_t shadow_distance = 100.0f;
 
@@ -151,11 +150,6 @@ struct LightData
 
     // 阴影深度图
     TextureAtlasEntry depthmap_entry;
-};
-
-struct ShaderData
-{
-    uint64_t shader_program; // OpenGL create program
 };
 
 /// @brief 绘制的instance数据
@@ -175,7 +169,6 @@ public:
     RIDStorage<CameraData> cameras{RIDType::Camera};
     RIDStorage<MeshData> meshes{RIDType::Mesh};
     RIDStorage<InstanceData> instances{RIDType::Instance};
-    RIDStorage<ShaderData> shaders{RIDType::Shader};
     RIDStorage<SceneData> scenes{RIDType::Scene};
     RIDStorage<EnvironmentData> environments{RIDType::Environment};
     RIDStorage<MaterialData> materials{RIDType::Material};

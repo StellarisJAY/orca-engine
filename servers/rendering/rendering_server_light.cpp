@@ -117,6 +117,16 @@ void RenderingServer::set_light_cast_shadow(RID light, bool shadow)
         // 开启阴影，创建灯光深度图
         light_data->depthmap_entry = lights_depth_atlas.alloc();
         light_data->cast_shadow = true;
+        const real_t range = light_data->shadow_range;
+        const real_t distance = light_data->shadow_distance;
+        light_data->light_space_projection = Projection::create_orthogonal(-range, range,
+                                                                           -range, range,
+                                                                           distance - range, distance + range);
+        // Projection::create_orthogonal 生成的是 OpenGL 的 NDC z ∈ [-1, 1]，而 Vulkan 的
+        // clip/depth 范围是 [0, 1] 且会在 z < 0 处裁剪。
+        light_data->light_space_projection.columns[2].z *= 0.5;
+        light_data->light_space_projection.columns[3].z =
+            light_data->light_space_projection.columns[3].z * 0.5 + 0.5;
     }
     else
     {
@@ -146,7 +156,9 @@ void RenderingServer::set_light_direction(RID light, const Vector3 &direction)
     {
         lights_buffer_dirty = true;
         light_data->direction = direction;
-        light_data->light_space_transform = Transform3D::look_at(direction * light_data->shadow_distance * -1, direction, Vector3::UP);
+        const Vector3 light_direction = direction.normalized();
+        light_data->light_space_transform =
+            Transform3D::look_at(light_direction * -light_data->shadow_distance, light_direction, Vector3::UP);
     }
 }
 
@@ -176,6 +188,6 @@ void RenderingServer::free_light(RID light)
 {
     auto rendering_device = RenderingDeviceRefactor::get_singleton();
     auto light_data = storage.lights.get_data(light);
-    if(light_data == nullptr)
+    if (light_data == nullptr)
         return;
 }
