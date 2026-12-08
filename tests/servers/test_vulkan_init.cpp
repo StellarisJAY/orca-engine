@@ -1040,7 +1040,7 @@ int main()
         }
 
         // 布局：0 静态 UBO、1 2D 纹理、2 独立 sampler、3 深度纹理、4 cubemap、
-        // 5 动态 UBO（has_dynamic_offset）。
+        // 5 动态 UBO（has_dynamic_offset）、6 独立采样纹理（SampledImage2D）。
         BindGroupLayoutDesc layout_desc;
         layout_desc.label = "smoke-bgl";
         auto add_layout_entry = [](BindGroupLayoutDesc &layout, uint32_t binding, BindingType type,
@@ -1064,6 +1064,7 @@ int main()
         add_layout_entry(layout_desc, 4, BindingType::TextureCube, fragment_stage);
         add_layout_entry(layout_desc, 5, BindingType::UniformBuffer, static_cast<uint8_t>(ShaderStage::VERTEX),
                          64, true);
+        add_layout_entry(layout_desc, 6, BindingType::SampledImage2D, fragment_stage);
 
         BindGroupLayoutHandle bind_group_layout = device->create_bind_group_layout(layout_desc);
         if (!bind_group_layout.is_valid())
@@ -1109,6 +1110,9 @@ int main()
         add_bind_group_entry(bind_group_desc, 4, BindingType::TextureCube, no_buffer, cube_view, sampler);
         add_bind_group_entry(bind_group_desc, 5, BindingType::UniformBuffer, uniform_buffer, no_view, no_sampler,
                              0, 64);
+        // 独立采样纹理：只给 view，采样器由 binding 2 的独立 sampler 提供
+        // （Vulkan SAMPLED_IMAGE + SAMPLER，对应 GLSL sampler2D(texture2D, sampler)）。
+        add_bind_group_entry(bind_group_desc, 6, BindingType::SampledImage2D, no_buffer, color_view, no_sampler);
 
         BindGroupHandle bind_group = device->create_bind_group(bind_group_desc);
         if (!bind_group.is_valid())
@@ -1117,7 +1121,7 @@ int main()
             return 1;
         }
         std::printf("[TEST] bind group layout/pipeline layout/bind group create OK "
-                    "(2 UBO + 2D + depth + cube + sampler).\n");
+                    "(2 UBO + combined 2D/depth/cube + sampler + sampled image).\n");
 
         // 深度纹理 + compare 采样器是合法组合（阴影 PCF）。
         BindGroupDesc depth_compare_desc = bind_group_desc;
@@ -1162,7 +1166,7 @@ int main()
         // 拒绝路径：绑定组与布局/资源不匹配。
         BindGroupDesc missing_binding = bind_group_desc;
         missing_binding.label = "reject-bg-missing";
-        missing_binding.entries.pop_back(); // 缺绑定 5
+        missing_binding.entries.pop_back(); // 缺绑定 6
         if (device->create_bind_group(missing_binding).is_valid())
         {
             std::printf("[TEST] create_bind_group accepted a missing binding.\n");
@@ -1234,6 +1238,16 @@ int main()
             return 1;
         }
 
+        // 独立采样纹理不能自带 sampler：两套模型混用时共享校验必须拒绝。
+        BindGroupDesc sampled_with_sampler = bind_group_desc;
+        sampled_with_sampler.label = "reject-bg-sampled-with-sampler";
+        sampled_with_sampler.entries[6].resource.sampler = sampler;
+        if (device->create_bind_group(sampled_with_sampler).is_valid())
+        {
+            std::printf("[TEST] create_bind_group accepted a sampler on a SampledImage2D binding.\n");
+            return 1;
+        }
+
         BindGroupDesc invalid_layout_handle;
         invalid_layout_handle.label = "reject-bg-layout";
         if (device->create_bind_group(invalid_layout_handle).is_valid())
@@ -1253,7 +1267,7 @@ int main()
 
         std::printf("[TEST] bind group/layout rejection paths OK "
                     "(duplicate/visibility/dynamic-texture/missing/extra/type/usage/range/min-size/aspect/"
-                    "compare-color/invalid).\n");
+                    "compare-color/sampled-with-sampler/invalid).\n");
 
         device->destroy_bind_group(depth_compare_bind_group);
         device->destroy_bind_group(bind_group);

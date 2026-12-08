@@ -73,5 +73,5 @@ public:
     /// @brief 移动一个 surface，避免加载器把整份顶点/索引再复制一遍。
     void add_surface(Surface &&surface) { surfaces.push_back(std::move(surface)); }
     void reserve_surfaces(size_t count) { surfaces.reserve(count); }
-    const std::vector<Surface> &get_surfaces() const { return surfaces; }
+    std::vector<Surface> &get_surfaces() { return surfaces; }
 };

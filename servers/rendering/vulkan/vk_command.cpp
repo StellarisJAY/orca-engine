@@ -115,8 +115,7 @@ namespace
         resolved.format = format;
         resolved.extent = vk::Extent2D{view_data->width, view_data->height};
         resolved.initial_layout = view_data->texture->current_layout;
-        resolved.final_layout = is_depth ? vk::ImageLayout::eDepthStencilAttachmentOptimal
-                                         : vk::ImageLayout::eColorAttachmentOptimal;
+        resolved.final_layout = view_data->texture->resting_layout;
         return true;
     }
 
@@ -430,8 +429,6 @@ RenderPassHandle VkRenderingDevice::encoder_begin_render_pass(CommandEncoderHand
             command_encoder_data->command_buffer.beginRenderPass(begin_info, vk::SubpassContents::eInline);
             // 默认动态状态：覆盖整个 render area 的 viewport + scissor（G-04）。
             record_default_viewport_and_scissor(command_encoder_data->command_buffer, render_area);
-            std::printf("[INFO] Vulkan began default framebuffer pass(%s): image %u, area %ux%u\n", label,
-                        current_swapchain_image, render_area.extent.width, render_area.extent.height);
         }
         else
         {
@@ -623,10 +620,6 @@ RenderPassHandle VkRenderingDevice::encoder_begin_render_pass(CommandEncoderHand
             command_encoder_data->command_buffer.beginRenderPass(begin_info, vk::SubpassContents::eInline);
             // 默认动态状态：覆盖整个 render area 的 viewport + scissor（G-04）。
             record_default_viewport_and_scissor(command_encoder_data->command_buffer, render_area);
-            std::printf("[INFO] Vulkan began render pass(%s): %u color + %s depth, framebuffer %ux%u, area %ux%u\n",
-                        label, static_cast<uint32_t>(resolved_colors.size()), has_depth ? "1" : "0",
-                        framebuffer_width, framebuffer_height, render_area.extent.width,
-                        render_area.extent.height);
         }
 
         // 归 encoder 所有：encoder_finish 时移交 command buffer，destroy_command_buffer 释放。

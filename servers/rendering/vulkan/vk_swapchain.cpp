@@ -65,6 +65,17 @@ Format VkRenderingDevice::get_swapchain_format() const
     return format;
 }
 
+Format VkRenderingDevice::get_swapchain_depth_format() const
+{
+    Format format = Format::Undefined;
+    if (!vk_format_from_vulkan(swapchain_depth_format, format))
+    {
+        std::printf("[WARN] Vulkan swapchain depth format is not representable by interface Format\n");
+        return Format::Undefined;
+    }
+    return format;
+}
+
 void VkRenderingDevice::get_swapchain_size(uint32_t &width, uint32_t &height) const
 {
     if (swapchain_image_extent.width != 0 && swapchain_image_extent.height != 0)
@@ -75,6 +86,16 @@ void VkRenderingDevice::get_swapchain_size(uint32_t &width, uint32_t &height) co
     }
     width = window_info.width;
     height = window_info.height;
+}
+
+uint64_t VkRenderingDevice::get_max_uniform_buffer_range() const
+{
+    return static_cast<uint64_t>(physical_device.getProperties().limits.maxUniformBufferRange);
+}
+
+uint64_t VkRenderingDevice::get_min_uniform_buffer_offset_alignment() const
+{
+    return static_cast<uint64_t>(physical_device.getProperties().limits.minUniformBufferOffsetAlignment);
 }
 
 SwapChainSupportDetails VkRenderingDevice::query_swapchain_support(const vk::raii::PhysicalDevice &physicalDevice) const

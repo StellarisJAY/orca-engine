@@ -71,6 +71,7 @@ public:
     static Ref<ImageTexture> get_default_zeros(uint32_t width, uint32_t height, uint8_t channels) 
     {
         Ref<ImageTexture> texture = Ref(memnew(ImageTexture));
+        texture->set_srgb(false);
         texture->set_width(width);
         texture->set_height(height);
         texture->set_channels(channels);
@@ -82,6 +83,7 @@ public:
     static Ref<ImageTexture> get_default_white(uint32_t width, uint32_t height, uint8_t channels)
     {
         Ref<ImageTexture> texture = Ref(memnew(ImageTexture));
+        texture->set_srgb(false);
         texture->set_width(width);
         texture->set_height(height);
         texture->set_channels(channels);
@@ -93,6 +95,7 @@ public:
     static Ref<ImageTexture> get_default_normal(uint32_t width, uint32_t height)
     {
         Ref<ImageTexture> texture = Ref(memnew(ImageTexture));
+        texture->set_srgb(false);
         texture->set_width(width);
         texture->set_height(height);
         texture->set_channels(3);

@@ -9,109 +9,98 @@
 
 void RenderingServer::create_singleton()
 {
-    singleton = memnew(RenderingServer);
+    if (!singleton)
+        singleton = memnew(RenderingServer);
 }
 
 void RenderingServer::destroy_singletone()
 {
-    memdelete(singleton);
+    if (singleton)
+    {
+        singleton->destroy();
+        memdelete(singleton);
+    }
 }
 
-bool RenderingServer::init()
+void RenderingServer::destroy()
 {
     auto rendering_device = RenderingDeviceRefactor::get_singleton();
-    default_material = storage.materials.create(MaterialData{});
+    rendering_device->queue_wait_idle();
 
-    // 创建帧全局uniform buffer
-    GPUBufferDesc frame_uniforms_desc;
-    frame_uniforms_desc.label = "frame_uniforms";
-    frame_uniforms_desc.size = sizeof(FrameUniforms);
-    frame_uniforms_desc.usage = GPUBufferUsage::COPY_DST | GPUBufferUsage::UNIFORM;
-    frame_uniform_buffer = rendering_device->create_buffer(frame_uniforms_desc);
-
-    // 创建物体uniform buffer，dynamic offsets
-    GPUBufferDesc objects_uniforms_desc;
-    objects_uniforms_desc.label = "objects_uniforms";
-    // TODO 最大物体数量
-    constexpr uint32_t MAX_OBJECTS = 1024;
-    objects_uniforms_desc.size = sizeof(ObjectUniforms) * MAX_OBJECTS;
-    objects_uniforms_desc.usage = GPUBufferUsage::COPY_DST | GPUBufferUsage::UNIFORM;
-    objects_uniform_buffer = rendering_device->create_buffer(objects_uniforms_desc);
-
-    // bindGroup layout： 帧全局uniform和物体uniforms
-    BindGroupLayoutDesc group0_desc;
-    group0_desc.label = "frame&objects";
-    // binding(0) 帧全局uniforms
-    group0_desc.entries.emplace_back(BindGroupLayoutEntry{
-        .binding = 0,
-        .visibility = ShaderStage::VERTEX | ShaderStage::FRAGMENT,
-        .type = BindingType::UniformBuffer,
-    });
-    // binding(1) 物体uniforms
-    group0_desc.entries.emplace_back(BindGroupLayoutEntry{
-        .binding = 1,
-        .visibility = ShaderStage::VERTEX | ShaderStage::FRAGMENT,
-        .type = BindingType::UniformBuffer,
-        .name = "object",
-        .min_binding_size = 0,
-        .has_dynamic_offset = true,
-    });
-    frame_objects_layout = rendering_device->create_bind_group_layout(group0_desc);
-
-    // bindGroup layout：材质和纹理
-    BindGroupLayoutDesc group1_desc;
-    group1_desc.label = "material";
-    // binding(0) 材质uniforms
-    group1_desc.entries.emplace_back(BindGroupLayoutEntry{
-        .binding = 0,
-        .visibility = ShaderStage::FRAGMENT,
-        .type = BindingType::UniformBuffer,
-    });
-    // binding(1) 材质纹理sampler
-    group1_desc.entries.emplace_back(BindGroupLayoutEntry{
-        .binding = 1,
-        .visibility = ShaderStage::FRAGMENT,
-        .type = BindingType::Sampler,
-    });
-    // binding(2~8) 材质纹理槽
-    for (uint32_t slot = 0; slot < 6; slot++)
+    if (depth_pass != nullptr)
     {
-        group1_desc.entries.emplace_back(BindGroupLayoutEntry{
-            .binding = slot + 2,
-            .visibility = ShaderStage::FRAGMENT,
-            .type = BindingType::Texture2D,
-        });
+        depth_pass->destroy();
+        memdelete(depth_pass);
     }
-    material_layout = rendering_device->create_bind_group_layout(group1_desc);
 
-    // TODO
-    // bindGroup layout：灯光
+    if (main_pass != nullptr)
+    {
+        main_pass->destroy();
+        memdelete(main_pass);
+    }
 
-    // 物体uniform buffer绑定组
-    BindGroupDesc frame_obj_bg_desc;
-    frame_obj_bg_desc.label = "objects";
-    frame_obj_bg_desc.layout = frame_objects_layout;
-    frame_obj_bg_desc.entries.emplace_back(BindGroupEntry{
-        .binding = 0,
-        .resource = BindingResource{
-            .type = BindingType::UniformBuffer,
-            .buffer = frame_uniform_buffer,
-            .size = sizeof(FrameUniforms),
+    if (gbuffer_pass != nullptr)
+    {
+        gbuffer_pass->destroy();
+        memdelete(gbuffer_pass);
+    }
+
+    rendering_device->destroy_bind_group(gbuffer_bind_group);
+    rendering_device->destroy_bind_group_layout(gbuffer_bg_layout);
+    // 采样器最后销毁：gbuffer bind group 的 descriptor 持有它的非拥有指针。
+    rendering_device->destroy_sampler(gbuffer_sampler);
+    rendering_device->destroy_texture_view(g_position_view);
+    rendering_device->destroy_texture_view(g_normal_view);
+    rendering_device->destroy_texture_view(g_metallic_roughness_view);
+    rendering_device->destroy_texture_view(g_albedo_view);
+    rendering_device->destroy_texture(g_position);
+    rendering_device->destroy_texture(g_normal);
+    rendering_device->destroy_texture(g_metallic_roughness);
+    rendering_device->destroy_texture(g_albedo);
+
+    rendering_device->destroy_bind_group(frame_obj_bind_group);
+    rendering_device->destroy_bind_group_layout(frame_objects_layout);
+    rendering_device->destroy_bind_group_layout(material_layout);
+    rendering_device->destroy_buffer(objects_uniform_buffer);
+    rendering_device->destroy_buffer(frame_uniform_buffer);
+
+    // 销毁灯光uniform buffer
+    rendering_device->destroy_buffer(lights_buffer);
+
+    // 销毁阴影uniform资源：先绑定组/布局，再 buffer
+    rendering_device->destroy_bind_group(shadow_bind_group);
+    rendering_device->destroy_bind_group_layout(shadow_layout);
+    rendering_device->destroy_buffer(shadow_uniform_buffer);
+
+    // TODO storage中的资源销毁
+    // 销毁顶点缓冲
+    for (const auto mesh : storage.meshes)
+    {
+        for (const auto &surface : mesh->surfaces)
+        {
+            rendering_device->destroy_buffer(surface.index_buffer);
+            rendering_device->destroy_buffer(surface.vertex_buffer);
         }
-    });
-    frame_obj_bg_desc.entries.emplace_back(BindGroupEntry{
-        .binding = 1,
-        .resource = BindingResource{
-            .type = BindingType::UniformBuffer,
-            .buffer = objects_uniform_buffer,
-            .size = sizeof(ObjectUniforms) * MAX_OBJECTS,
-        }
-    });
-    frame_obj_bind_group = rendering_device->create_bind_group(frame_obj_bg_desc);
+    }
+    storage.meshes.clear();
 
-    init_pass_scene();
+    // 销毁灯光
+    storage.lights.for_each([this](RID rid, const LightData &data)
+                            { this->free_light(rid); });
+    storage.lights.clear();
 
-    return true;
+    // 销毁阴影图集
+    lights_depth_atlas.destroy();
+
+    // 销毁材质
+    storage.materials.for_each([this](RID rid, const MaterialData &data)
+                               { this->free_material(rid); });
+    storage.materials.clear();
+
+    // 销毁纹理
+    storage.textures.for_each([this](RID rid, const TextureData &data)
+                              { this->free_texture(rid); });
+    storage.textures.clear();
 }
 
 RID RenderingServer::create_scene()
@@ -136,44 +125,6 @@ void RenderingServer::set_scene_main_camera(RID scene, RID camera)
     {
         scene_data->main_camera = camera;
     }
-}
-
-RID RenderingServer::create_environment()
-{
-    EnvironmentData data{
-        .ambient_color = Color(128, 128, 128, 128),
-        .ambient_strength = 1.0f,
-    };
-    return storage.environments.create(data);
-}
-
-void RenderingServer::set_environment_ambient_light(RID env, const Color &color, float strength)
-{
-    EnvironmentData *data = storage.environments.get_data(env);
-    if (data != nullptr)
-    {
-        data->ambient_color = color;
-        data->ambient_strength = strength;
-    }
-}
-
-void RenderingServer::set_environment_skybox(RID env, RID skybox)
-{
-    if (auto env_data = storage.environments.get_data(env))
-    {
-        env_data->skybox = skybox;
-    }
-}
-
-RID RenderingServer::create_skybox()
-{
-    // 每个天空盒复用 init() 中创建的默认立方体，只额外持有一张立方体贴图。
-    return storage.skyboxes.create(SkyboxData{});
-}
-
-void RenderingServer::set_skybox_cubemap(RID skybox, uint32_t width, uint32_t height, uint8_t channels, const std::vector<uint8_t> &pixels, bool srgb, bool linear_filter)
-{
-    
 }
 
 RID RenderingServer::create_instance()
@@ -252,89 +203,6 @@ void RenderingServer::set_camera_orthogonal(RID camera, real_t left, real_t righ
     }
 }
 
-RID RenderingServer::create_light()
-{
-    return storage.lights.create(LightData{
-        .transform = Transform3D(),
-        .final_color = Color(255, 255, 255),
-        .type = 0,
-        .intensity = 1.0f,
-    });
-}
-
-void RenderingServer::set_light_transform(RID light, const Transform3D &transform)
-{
-    if (auto light_data = storage.lights.get_data(light))
-    {
-        light_data->transform = transform;
-    }
-}
-
-void RenderingServer::set_light_color(RID light, const Color &color)
-{
-    LightData *light_data = storage.lights.get_data(light);
-    if (light_data)
-    {
-        // TODO 温度和颜色计算最终颜色
-        light_data->final_color = color;
-        light_data->base_color = color;
-    }
-}
-
-void RenderingServer::set_light_type(RID light, int type)
-{
-    if (auto light_data = storage.lights.get_data(light))
-    {
-        light_data->type = type;
-    }
-}
-
-void RenderingServer::set_light_scene(RID light, RID scene)
-{
-    SceneData *scene_data = storage.scenes.get_data(scene);
-    if (scene_data)
-    {
-        for (auto l : scene_data->lights)
-        {
-            if (l == light)
-                return;
-        }
-        scene_data->lights.push_back(light);
-    }
-}
-
-void RenderingServer::set_light_cast_shadow(RID light, bool shadow)
-{
-    
-}
-
-void RenderingServer::set_light_temperature(RID light, float temperature)
-{
-    LightData *light_data = storage.lights.get_data(light);
-    if (light_data)
-    {
-        // TODO 温度和颜色计算最终颜色
-        light_data->temperature = temperature;
-    }
-}
-
-void RenderingServer::set_light_direction(RID light, const Vector3 &direction)
-{
-    if (auto light_data = storage.lights.get_data(light))
-    {
-        light_data->direction = direction;
-        light_data->light_space_transform = Transform3D::look_at(direction * light_data->shadow_distance * -1, direction, Vector3::UP);
-    }
-}
-
-void RenderingServer::set_light_intensity(RID light, float intensity)
-{
-    if (auto light_data = storage.lights.get_data(light))
-    {
-        light_data->intensity = std::max(0.0f, intensity);
-    }
-}
-
 void RenderingServer::free(RID rid)
 {
     switch (RIDUtil::get_type(rid))
@@ -365,9 +233,6 @@ void RenderingServer::free(RID rid)
     case RIDType::Skybox:
         storage.skyboxes.free(rid);
         break;
-    case RIDType::Shader:
-        storage.shaders.free(rid);
-        break;
     case RIDType::Light:
         storage.lights.free(rid);
         break;
@@ -378,6 +243,103 @@ void RenderingServer::free(RID rid)
 
 void RenderingServer::sync()
 {
+}
+
+void sync_lights_buffer(const RenderingStorage &storage, const SceneData *const scene_data,
+                        const GPUBufferHandle &lights_buffer,
+                        const GPUBufferHandle &shadow_uniform_buffer,
+                        uint32_t shadow_uniform_stride)
+{
+    auto rendering_device = RenderingDeviceRefactor::get_singleton();
+    // 写入灯光uniforms
+    LightUniforms lights;
+    // 阴影uniform：每个开启阴影的灯光占一份，按灯光 uniform_idx 定位。
+    std::vector<uint8_t> shadow_buffer;
+    const bool write_shadow = shadow_uniform_buffer.is_valid() && shadow_uniform_stride > 0;
+    if (write_shadow)
+    {
+        shadow_buffer.assign(static_cast<size_t>(shadow_uniform_stride) * MAX_LIGHTS, 0);
+    }
+
+    for (const RID &rid : scene_data->lights)
+    {
+        const auto light = storage.lights.get_data(rid);
+        if (light == nullptr)
+            continue;
+        uint32_t idx = light->uniform_idx;
+        const uint32_t offset = idx * 4;
+        lights.light_position[offset + 0] = light->transform.origin.x;
+        lights.light_position[offset + 1] = light->transform.origin.y;
+        lights.light_position[offset + 2] = light->transform.origin.z;
+        lights.light_position[offset + 3] = 1.0;
+
+        real_t light_color[3];
+        light->final_color.normalize_rgb(light_color);
+        lights.light_color_intensity[offset + 0] = light_color[0];
+        lights.light_color_intensity[offset + 1] = light_color[1];
+        lights.light_color_intensity[offset + 2] = light_color[2];
+        lights.light_color_intensity[offset + 3] = light->intensity;
+
+        lights.light_direction_distance[offset + 0] = light->direction.x;
+        lights.light_direction_distance[offset + 1] = light->direction.y;
+        lights.light_direction_distance[offset + 2] = light->direction.z;
+        lights.light_direction_distance[offset + 3] = light->distance;
+
+        lights.flags[offset + 0] = 1;
+        lights.flags[offset + 1] = light->type;
+        lights.flags[offset + 2] = light->cast_shadow ? 1 : 0;
+        lights.flags[offset + 3] = light->depthmap_entry.get_index();
+
+        lights.lights_args[offset + 0] = light->kc;
+        lights.lights_args[offset + 1] = light->kl;
+        lights.lights_args[offset + 2] = light->kq;
+
+        real_t mat[16];
+        light->light_space_transform.get_mat4(mat);
+        memcpy(lights.lights_view + idx * 16, mat, sizeof(mat));
+        memcpy(lights.lights_projection + idx * 16, light->light_space_projection.data, sizeof(real_t) * 16);
+
+        // 只有开启阴影的灯光才需要写阴影矩阵；关闭阴影的槽位保持为 0（不会被绘制使用）。
+        if (write_shadow && light->cast_shadow)
+        {
+            auto shadow = reinterpret_cast<ShadowUniforms *>(
+                shadow_buffer.data() + static_cast<size_t>(shadow_uniform_stride) * idx);
+            memcpy(shadow->light_space_matrix, mat, sizeof(mat));
+            memcpy(shadow->projection, light->light_space_projection.data, sizeof(real_t) * 16);
+        }
+    }
+    rendering_device->queue_write_buffer(lights_buffer, 0, &lights, sizeof(LightUniforms));
+    if (write_shadow)
+    {
+        rendering_device->queue_write_buffer(shadow_uniform_buffer, 0,
+                                             shadow_buffer.data(), shadow_buffer.size());
+    }
+}
+
+void sync_object_buffer(std::vector<DrawItem> &draw_items,
+                        uint32_t max_object_count,
+                        uint32_t object_uniform_stride,
+                        const GPUBufferHandle &objects_uniform_buffer)
+{
+    auto rendering_device = RenderingDeviceRefactor::get_singleton();
+    if (draw_items.size() > max_object_count)
+    {
+        draw_items.resize(max_object_count);
+    }
+    const size_t buffer_size = static_cast<size_t>(object_uniform_stride) * draw_items.size();
+    std::vector<uint8_t> object_buffer(buffer_size, 0);
+    uint32_t index = 0;
+    for (const auto &item : draw_items)
+    {
+        const size_t offset = static_cast<size_t>(object_uniform_stride) * index;
+        real_t obj_transform[16];
+        item.transform.get_mat4(obj_transform);
+        auto uniforms = reinterpret_cast<ObjectUniforms *>(object_buffer.data() + offset);
+        memcpy(uniforms->model, obj_transform, sizeof(obj_transform));
+        index++;
+    }
+    rendering_device->queue_write_buffer(objects_uniform_buffer, 0, object_buffer.data(),
+                                         object_buffer.size());
 }
 
 void RenderingServer::draw()
@@ -427,21 +389,20 @@ void RenderingServer::draw()
 
         for (const Surface &surface : mesh_data->surfaces)
         {
-            // TODO 暂时不实现材质
-            // MaterialData *material_data = storage.materials.get_data(surface.material);
+            MaterialData *material_data = storage.materials.get_data(surface.material);
             // 没有绑定材质，用回退材质或默认材质
-            // if (material_data == nullptr)
-            // {
-            //     material_data = storage.materials.get_data(instance->override_material == 0 ? default_material : instance->override_material);
-            // }
-            // if (material_data == nullptr)
-            // {
-            //     std::printf("[WARN] drawing surface without a valid material\n");
-            //     continue;
-            // }
+            if (material_data == nullptr)
+            {
+                material_data = storage.materials.get_data(instance->override_material == 0 ? default_material : instance->override_material);
+            }
+            if (material_data == nullptr)
+            {
+                std::printf("[WARN] drawing surface without a valid material\n");
+                continue;
+            }
             DrawItem item;
             item.surface = surface.surface;
-            // item.material = material_data;
+            item.material = material_data;
             item.transform = instance->transfrom;
             item.index_count = surface.index_count;
             item.vertex_buffer = surface.vertex_buffer;
@@ -461,45 +422,86 @@ void RenderingServer::draw()
     frame_uniforms.camera_position[1] = camera_data->transform.origin.y;
     frame_uniforms.camera_position[2] = camera_data->transform.origin.z;
     frame_uniforms.camera_position[3] = 1;
-    // TODO 环境光颜色和强度
-    // real_t ambient_color[3];
-    // env_data->ambient_color.normalize_rgb(ambient_color);
-    // memcpy(frame_uniforms.ambient_color_strength, ambient_color, 3);
-    // frame_uniforms.ambient_color_strength[3] = env_data->ambient_strength;
-    // TODO 灯光uniforms
-
+    // 屏幕大小
+    uint32_t swp_w, swp_h;
+    rendering_device->get_swapchain_size(swp_w, swp_h);
+    frame_uniforms.screen_size[0] = swp_w;
+    frame_uniforms.screen_size[1] = swp_h;
+    // 环境光颜色和强度
+    real_t ambient_color[3];
+    env_data->ambient_color.normalize_rgb(ambient_color);
+    memcpy(frame_uniforms.ambient_color_strength, ambient_color, sizeof(ambient_color));
+    frame_uniforms.ambient_color_strength[3] = env_data->ambient_strength;
     // 写入frame uniform buffer
     rendering_device->queue_write_buffer(frame_uniform_buffer, 0, &frame_uniforms, sizeof(FrameUniforms));
 
-    // 写入object uniform buffer
-    if(!draw_items.empty())
+    // 同步灯光数据
+    if (lights_buffer_dirty)
     {
-        std::vector<ObjectUniforms> object_buffer;
-        object_buffer.resize(draw_items.size());
-        uint32_t index = 0;
-        for(const auto &item : draw_items)
-        {
-            real_t obj_transform[16];
-            item.transform.get_mat4(obj_transform);
-            memcpy(object_buffer[index].model, obj_transform, sizeof(obj_transform));
-            index++;
-        }
-        rendering_device->queue_write_buffer(objects_uniform_buffer, 0, object_buffer.data(), sizeof(ObjectUniforms) * draw_items.size());
+        sync_lights_buffer(storage, scene_data, lights_buffer, shadow_uniform_buffer, shadow_uniform_stride);
+        lights_buffer_dirty = false;
+    }
+
+    // 同步物体数据
+    if (!draw_items.empty())
+    {
+        sync_object_buffer(draw_items, max_object_count, object_uniform_stride, objects_uniform_buffer);
     }
 
     encoder = rendering_device->create_command_encoder();
-    render_pass_scene(scene_data, env_data, camera_data);
+
+    RenderPassContext context{
+        .encoder = encoder,
+        .frame_uniform_buffer = frame_uniform_buffer,
+        .objects_uniform_buffer = objects_uniform_buffer,
+        .frame_obj_bind_group = frame_obj_bind_group,
+        .frame_objects_layout = frame_objects_layout,
+        .material_layout = material_layout,
+        .object_uniform_stride = object_uniform_stride,
+        .gbuffer_bind_group = gbuffer_bind_group,
+        .gbuffer_bg_layout = gbuffer_bg_layout,
+        .g_position = g_position_view,
+        .g_normal = g_normal_view,
+        .g_metallic_roughness = g_metallic_roughness_view,
+        .g_albedo = g_albedo_view,
+        .lights_buffer = lights_buffer,
+        .lights_depthmap_atlas = lights_depth_atlas.get_texture_view(),
+        .shadow_uniform_buffer = shadow_uniform_buffer,
+        .shadow_bind_group = shadow_bind_group,
+        .shadow_layout = shadow_layout,
+        .shadow_uniform_stride = shadow_uniform_stride,
+    };
+
+    // 阴影深度图：每个开启阴影的灯光绘制到 atlas 中自己的槽位
+    const uint32_t atlas_columns = std::max<uint32_t>(1, lights_depth_atlas.get_columns());
+    bool first_shadow_light = true;
+    for (const RID &light_rid : scene_data->lights)
+    {
+        const LightData *light_data = storage.lights.get_data(light_rid);
+        if (light_data == nullptr || !light_data->cast_shadow)
+            continue;
+
+        const uint32_t entry_index = light_data->depthmap_entry.get_index();
+        DepthMapPassData depth_data;
+        // 当前灯光在atlas中的位置
+        depth_data.light_viewport_x = (entry_index % atlas_columns) * DEPTH_MAP_W;
+        depth_data.light_viewport_y = (entry_index / atlas_columns) * DEPTH_MAP_H;
+        depth_data.shadow_uniform_offset = light_data->uniform_idx * shadow_uniform_stride;
+        depth_data.clear_atlas = first_shadow_light;
+        first_shadow_light = false;
+        depth_pass->process(context, draw_items, &depth_data);
+    }
+
+    // GBuffer Pass
+    gbuffer_pass->process(context, draw_items, nullptr);
+    // Main Pass 延迟渲染
+    main_pass->process(context, draw_items, nullptr);
+
     const auto command_buffer = rendering_device->encoder_finish(encoder);
     rendering_device->queue_submit(command_buffer);
     rendering_device->present();
-}
 
-void RenderingServer::render_pass_depth_map(const LightData &light)
-{
-    
-}
-
-void RenderingServer::render_pass_skybox(SkyboxData *skybox_data, real_t *camera_transform, real_t *projection)
-{
-    
+    // 一帧渲染完成，销毁命令缓冲
+    rendering_device->queue_wait_idle();
+    rendering_device->destroy_command_buffer(command_buffer);
 }

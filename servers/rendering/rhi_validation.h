@@ -131,6 +131,9 @@ struct RhiBindingResourceInfo
     TextureAspect view_aspect = TextureAspect::Color;
     Format view_format = Format::Undefined;
     /// @brief 纹理绑定 / Sampler 绑定：是否提供了有效的采样器
+    ///
+    /// combined 的 Texture2D/TextureCube/DepthTexture 必须为 true；SampledImage2D 必须为
+    /// false（它的采样器来自独立的 Sampler 绑定）。
     bool has_sampler = false;
     /// @brief 纹理绑定：采样器是否启用了深度比较（compare_enable）
     bool sampler_compare_enable = false;
@@ -172,6 +175,9 @@ bool rhi_validate_bind_group_layout_desc(const BindGroupLayoutDesc &desc, std::s
 ///   - Texture2D / TextureCube：必须是颜色 aspect、非深度格式、维度匹配，且带采样器
 ///     （组合图像采样器）；
 ///   - DepthTexture：必须是 DepthOnly aspect 的深度格式 2D 视图，且带采样器；
+///   - SampledImage2D：必须是颜色 aspect、非深度格式的 2D 视图，且**不带**采样器
+///     （采样器由同一 bind group 里的 Sampler 绑定提供，对应 Vulkan 的
+///     SAMPLED_IMAGE + SAMPLER 分离模型）；
 ///   - Sampler：只提供采样器。
 bool rhi_resolve_bind_group_desc(const RhiBindGroupLayoutInfo &layout,
                                  const std::vector<RhiBindGroupEntryInfo> &entries,

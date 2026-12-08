@@ -9,6 +9,7 @@
 #include "rendering_device_refactor.h"
 #include <cstdint>
 #include <vector>
+#include "texture_atlas.h"
 
 struct SceneData
 {
@@ -19,12 +20,14 @@ struct SceneData
 
 struct SkyboxData
 {
-    /// @brief GPU侧立方体贴图handle
-    uint32_t cube_map_texture = 0;
-    /// @brief 默认天空盒立方体的 device surface 句柄（所有天空盒共享）
-    uint32_t cube_surface = 0;
-    /// @brief 默认天空盒立方体的索引数量
-    uint32_t cube_index_count = 0;
+    /// @brief 天空盒立方体顶点缓存
+    GPUBufferHandle cube_vertices;
+    /// @brief 天空盒立方体索引缓冲
+    GPUBufferHandle cube_indicies;
+    /// @brief 天空盒立方体贴图
+    TextureHandle cubemap_texture;
+    /// @brief 采样器
+    SamplerDesc cubemap_sampler;
 };
 
 struct EnvironmentData
@@ -74,8 +77,6 @@ struct MaterialData
     RID texture_height = 0;
 
     BindGroupHandle bind_group;
-    uint64_t bind_group_key[6] = {0};
-    bool bind_group_dirty = false;
 
     GPUBufferHandle uniform_buffer;
     SamplerHandle sampler;
@@ -84,8 +85,6 @@ struct MaterialData
 
 struct TextureData
 {
-    uint32_t texture_2d = 0; // device层句柄
-
     uint32_t width = 0;
     uint32_t height = 0;
     uint8_t channels = 4;
@@ -93,7 +92,7 @@ struct TextureData
     bool srgb = true;
     bool repeat = true;
     bool linear_filter = true;
-    bool mipmap = true;
+    bool mipmap = false; // 创建时是否分配了完整 mip 链
     TextureHandle handle;
     Format format;
     /// @brief texture上绑定的sampler
@@ -115,6 +114,15 @@ struct InstanceData
     RID override_material = 0;
 };
 
+// 灯光类型，保持和main_pass shader同步
+
+/// @brief 平行光
+static constexpr uint32_t LIGHT_TYPE_DIRECTIONAL = 0;
+/// @brief 聚光灯
+static constexpr uint32_t LIGHT_TYPE_SPOT = 1;
+/// @brief 点光源
+static constexpr uint32_t LIGHT_TYPE_POINT = 2;
+
 struct LightData
 {
     Transform3D transform;
@@ -122,23 +130,26 @@ struct LightData
     Transform3D light_space_transform;
     Projection light_space_projection;
 
+    /// @brief uniform buffer中的下标
+    uint32_t uniform_idx = 0;
     Color final_color;
-    int type;
+    uint32_t type;
     Color base_color;
     float temperature = 6500.0f;
     float intensity = 1.0f;
     bool cast_shadow = false;
     bool visible = true;
+    float distance = 5.0f;
 
-    uint32_t depth_map = 0;
-    uint32_t shadow_size = 1024;
     real_t shadow_range = 20.0f;
     real_t shadow_distance = 100.0f;
-};
 
-struct ShaderData
-{
-    uint64_t shader_program; // OpenGL create program
+    real_t kc = 1.0;
+    real_t kl = 0.7;
+    real_t kq = 1.8;
+
+    // 阴影深度图
+    TextureAtlasEntry depthmap_entry;
 };
 
 /// @brief 绘制的instance数据
@@ -158,7 +169,6 @@ public:
     RIDStorage<CameraData> cameras{RIDType::Camera};
     RIDStorage<MeshData> meshes{RIDType::Mesh};
     RIDStorage<InstanceData> instances{RIDType::Instance};
-    RIDStorage<ShaderData> shaders{RIDType::Shader};
     RIDStorage<SceneData> scenes{RIDType::Scene};
     RIDStorage<EnvironmentData> environments{RIDType::Environment};
     RIDStorage<MaterialData> materials{RIDType::Material};

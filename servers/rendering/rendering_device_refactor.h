@@ -164,6 +164,7 @@ enum class Format
     RGBA8Unorm,
     RGBA8UnormSrgb,
     R16Float,
+    RG16Float,
     RGBA16Float,
     Depth32Float,
     /// @brief Vulkan 交换链在部分平台只提供 BGRA 通道顺序。
@@ -356,11 +357,18 @@ public:
 enum class BindingType
 {
     UniformBuffer,
+    /// @brief 组合图像采样器：view + sampler 在同一个 binding（GLSL sampler2D）
     Texture2D,
+    /// @brief 组合图像采样器：cubemap 视图（GLSL samplerCube）
     TextureCube,
-    /// @brief 深度纹理（阴影贴图），在 GLSL 中声明为 sampler2D
+    /// @brief 深度纹理（阴影贴图），组合图像采样器，在 GLSL 中声明为 sampler2D
     DepthTexture,
+    /// @brief 独立采样器（Vulkan SAMPLER）：只提供 sampler，配合 SampledImage2D 使用
     Sampler,
+    /// @brief 独立采样纹理（Vulkan SAMPLED_IMAGE）：只提供 texture_view，采样器由
+    ///        Sampler 绑定提供。对应 GLSL `uniform texture2D` + `sampler2D(texture, sampler)`
+    ///        的分离写法（同一 bind group 内一个 sampler 可被多张纹理复用）。
+    SampledImage2D,
 };
 
 struct BindGroupLayoutEntry
@@ -425,6 +433,9 @@ struct Primitive
 {
     enum class Topology
     {
+        PointList,
+        LineList,
+        LineStrip,
         TriangleList,
         TriangleStrip,
     };
@@ -537,6 +548,13 @@ struct FragmentStage
     std::vector<ColorTargetState> targets;
 };
 
+/// @brief 几何着色阶段
+struct GeometryStage
+{
+    ShaderHandle module;
+    std::string entry_point = "main";
+};
+
 struct DepthStencilState
 {
     /// @brief 必须与深度附件格式一致；Undefined 表示关闭深度读写
@@ -552,6 +570,7 @@ struct RenderPipelineDesc
     PipelineLayoutHandle pipeline_layout;
     VertexStage vertex;
     FragmentStage fragment;
+    GeometryStage gemoetry;
     Primitive primitive;
     DepthStencilState depth_stencil;
     /// @brief 多重采样数；本期必须为 1
@@ -612,6 +631,7 @@ enum class ShaderType
 {
     VERTEX,
     FRAGMENT,
+    GEOMETRY,
 };
 
 /// @brief ShaderModuleDesc::source 的解释方式。
@@ -683,9 +703,21 @@ public:
     /// 创建渲染管线时，ColorTargetState::format 必须使用该格式。
     virtual Format get_swapchain_format() const = 0;
 
+    /// @brief 默认帧缓冲（交换链）的深度格式
+    virtual Format get_swapchain_depth_format() const = 0;
+
     /// @brief 默认帧缓冲（交换链）的当前尺寸。
     /// 不传附件 view 的 render pass 用它确定 viewport。
     virtual void get_swapchain_size(uint32_t &width, uint32_t &height) const = 0;
+
+    /// @brief 单个 uniform buffer 绑定的最大字节数（Vulkan: maxUniformBufferRange）。
+    ///
+    /// 大小超过该值的 buffer 不能带 UNIFORM 用途；动态 uniform buffer 的分段
+    /// 策略（元素跨度、最大元素数量）必须按它计算，不能直接硬编码。
+    virtual uint64_t get_max_uniform_buffer_range() const = 0;
+
+    /// @brief uniform buffer 动态偏移的对齐要求（Vulkan: minUniformBufferOffsetAlignment）。
+    virtual uint64_t get_min_uniform_buffer_offset_alignment() const = 0;
 
     /// @brief 呈现一帧并推进帧边界。Vulkan 后端在这里做 vkQueuePresentKHR。
     ///
