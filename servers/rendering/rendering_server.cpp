@@ -44,6 +44,12 @@ void RenderingServer::destroy()
         memdelete(gbuffer_pass);
     }
 
+    if (ssao_pass != nullptr)
+    {
+        ssao_pass->destroy();
+        memdelete(ssao_pass);
+    }
+
     rendering_device->destroy_bind_group(gbuffer_bind_group);
     rendering_device->destroy_bind_group_layout(gbuffer_bg_layout);
     // 采样器最后销毁：gbuffer bind group 的 descriptor 持有它的非拥有指针。
@@ -52,10 +58,14 @@ void RenderingServer::destroy()
     rendering_device->destroy_texture_view(g_normal_view);
     rendering_device->destroy_texture_view(g_metallic_roughness_view);
     rendering_device->destroy_texture_view(g_albedo_view);
+    rendering_device->destroy_texture_view(g_depth_view);
+    rendering_device->destroy_texture_view(g_ssao_view);
     rendering_device->destroy_texture(g_position);
     rendering_device->destroy_texture(g_normal);
     rendering_device->destroy_texture(g_metallic_roughness);
     rendering_device->destroy_texture(g_albedo);
+    rendering_device->destroy_texture(g_depth_texture);
+    rendering_device->destroy_texture(g_ssao);
 
     rendering_device->destroy_bind_group(frame_obj_bind_group);
     rendering_device->destroy_bind_group_layout(frame_objects_layout);
@@ -463,6 +473,8 @@ void RenderingServer::draw()
         .g_normal = g_normal_view,
         .g_metallic_roughness = g_metallic_roughness_view,
         .g_albedo = g_albedo_view,
+        .g_depth_view = g_depth_view,
+        .g_ssao = g_ssao_view,
         .lights_buffer = lights_buffer,
         .lights_depthmap_atlas = lights_depth_atlas.get_texture_view(),
         .shadow_uniform_buffer = shadow_uniform_buffer,
@@ -493,6 +505,8 @@ void RenderingServer::draw()
 
     // GBuffer Pass
     gbuffer_pass->process(context, draw_items, nullptr);
+    // SSAO Pass
+    ssao_pass->process(context, draw_items, nullptr);
     // Main Pass 延迟渲染
     main_pass->process(context, draw_items, nullptr);
 

@@ -21,6 +21,7 @@ add_library(orca-rendering STATIC
     passes/deferred_pass.cpp
     passes/gbuffer_pass.cpp
     passes/shadow_pass.cpp
+    passes/ssao_pass.cpp
 )
 
 target_include_directories(orca-rendering PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})

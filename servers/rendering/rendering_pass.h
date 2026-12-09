@@ -1,5 +1,6 @@
 #pragma once
 #include "rendering_device_refactor.h"
+#include "rendering_uniforms.h"
 
 class RenderingServer;
 struct DrawItem;
@@ -36,6 +37,10 @@ struct RenderPassContext
     TextureViewHandle g_metallic_roughness;
     /// @brief g-buffer albedo
     TextureViewHandle g_albedo;
+    /// @brief g-buffer depth view
+    TextureViewHandle g_depth_view;
+    /// @brief g-buffer SSAO
+    TextureViewHandle g_ssao;
 
     // Lights
 
@@ -120,6 +125,33 @@ private:
     RenderPipelineHandle pipeline;
     ShaderHandle vertex_shader;
     ShaderHandle fragment_shader;
-    TextureHandle depth_texture;
-    TextureViewHandle depth_view;
+};
+
+/// @brief SSAO渲染路径
+/// @brief 输入：gbuffer 法线和深度;
+/// @brief 输出：gbuffer SSAO因子
+class RenderingSSAOPass: public RenderingPass
+{
+public:
+    void init(const RenderPassContext &context) override;
+    void process(const RenderPassContext &context, const std::vector<DrawItem> &draw_items, void *custom_data) override;
+    void destroy() override;
+private:
+    PipelineLayoutHandle pipeline_layout;
+    RenderPipelineHandle pipeline;
+    ShaderHandle vertex_shader;
+    ShaderHandle fragment_shader;
+    BindGroupHandle bind_group;
+    BindGroupLayoutHandle bind_group_layout;
+    /// @brief gbuffer深度采样
+    SamplerHandle depth_sampler;
+    /// @brief gbuffer法线采样
+    SamplerHandle gbuffer_sampler;
+    /// @brief uniform buffer
+    GPUBufferHandle uniform_buffer;
+    /// @brief TBN生成噪声纹理
+    TextureHandle noise;
+    /// @brief TBN生成噪声纹理view
+    TextureViewHandle noise_view;
+    SamplerHandle noise_sampler;
 };

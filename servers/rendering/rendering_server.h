@@ -69,6 +69,14 @@ private:
     BindGroupLayoutHandle gbuffer_bg_layout;
     /// @brief G-Buffer Sampler
     SamplerHandle gbuffer_sampler;
+    /// @brief g-buffer depth输出
+    TextureHandle g_depth_texture;
+    /// @brief g-buffer
+    TextureViewHandle g_depth_view;
+    /// @brief g-buffer SSAO
+    TextureHandle g_ssao;
+    /// @brief g-buffer SSAO View
+    TextureViewHandle g_ssao_view;
 
     // Lights
 
@@ -92,7 +100,7 @@ private:
     RenderingPass *depth_pass = nullptr;
     RenderingPass *main_pass = nullptr;
     RenderingPass *gbuffer_pass = nullptr;
-
+    RenderingPass *ssao_pass = nullptr;
 public:
     static void create_singleton();
     static void destroy_singletone();

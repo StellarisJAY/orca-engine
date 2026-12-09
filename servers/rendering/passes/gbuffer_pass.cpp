@@ -95,21 +95,6 @@ void RenderingGBufferPass::init(const RenderPassContext &context)
     pipeline_desc.depth_stencil.depth_write_enabled = true;
 
     pipeline = rendering_device->create_render_pipeline(pipeline_desc);
-
-    uint32_t swp_w, swp_h;
-    rendering_device->get_swapchain_size(swp_w, swp_h);
-
-    depth_texture = rendering_device->create_texture(TextureDescRefactor{
-        .dim = TextureDimension::Texture2D,
-        .format = rendering_device->get_swapchain_depth_format(),
-        .width = swp_w,
-        .height = swp_h,
-        .usage = TextureUsage::RENDER_ATTACHMENT
-    });
-    depth_view = rendering_device->create_texture_view(depth_texture, TextureViewDesc{
-        .dim = TextureViewDimension::Texture2D,
-        .aspect = TextureAspect::DepthOnly,
-    });
 }
 
 void RenderingGBufferPass::process(const RenderPassContext &context, const std::vector<DrawItem> &draw_items, void *custom_data)
@@ -138,7 +123,7 @@ void RenderingGBufferPass::process(const RenderPassContext &context, const std::
         .clear_color = {1, 1, 1, 1},
     });
     pass_desc.depth_attachments.emplace_back(DepthAttachmentDesc{
-        .view = depth_view,
+        .view = context.g_depth_view,
         .clear_depth = 1.0,
     });
 
@@ -165,8 +150,6 @@ void RenderingGBufferPass::process(const RenderPassContext &context, const std::
 void RenderingGBufferPass::destroy()
 {
     auto rendering_device = RenderingDeviceRefactor::get_singleton();
-    rendering_device->destroy_texture_view(depth_view);
-    rendering_device->destroy_texture(depth_texture);
     rendering_device->destroy_render_pipeline(pipeline);
     rendering_device->destroy_pipeline_layout(pipeline_layout);
     rendering_device->destroy_shader_module(vertex_shader);

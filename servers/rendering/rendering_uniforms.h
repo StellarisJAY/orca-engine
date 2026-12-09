@@ -80,3 +80,13 @@ struct alignas(16) SkyboxFrameUniforms
     real_t view[16];       // offset 0
     real_t projection[16]; // offset 64
 }; // size 128
+
+
+static constexpr uint32_t SSAO_SAMPLES = 64;
+
+/// @brief SSAO uniforms
+struct alignas(16) SSAOUniforms
+{
+    /// @brief 半球体随机采样点
+    real_t kernels[SSAO_SAMPLES * 4] = {0};
+};

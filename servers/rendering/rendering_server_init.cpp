@@ -52,11 +52,14 @@ bool RenderingServer::init()
     context.frame_objects_layout = frame_objects_layout;
     context.objects_uniform_buffer = objects_uniform_buffer;
     context.material_layout = material_layout;
+    
     context.g_position = g_position_view;
     context.g_normal = g_normal_view;
     context.g_metallic_roughness = g_metallic_roughness_view;
     context.gbuffer_bg_layout = gbuffer_bg_layout;
     context.gbuffer_bind_group = gbuffer_bind_group;
+    context.g_depth_view = g_depth_view;
+
     context.lights_buffer = lights_buffer;
     context.shadow_uniform_buffer = shadow_uniform_buffer;
     context.shadow_bind_group = shadow_bind_group;
@@ -73,6 +76,9 @@ bool RenderingServer::init()
     gbuffer_pass = memnew(RenderingGBufferPass);
     gbuffer_pass->init(context);
 
+    ssao_pass = memnew(RenderingSSAOPass);
+    ssao_pass->init(context);
+    
     return true;
 }
 
@@ -90,6 +96,19 @@ bool RenderingServer::init_gbuffer_resources()
     auto rendering_device = RenderingDeviceRefactor::get_singleton();
     uint32_t scr_width, scr_height;
     rendering_device->get_swapchain_size(scr_width, scr_height);
+
+    // g-buffer 输出深度图
+    g_depth_texture = rendering_device->create_texture(TextureDescRefactor{
+        .dim = TextureDimension::Texture2D,
+        .format = rendering_device->get_swapchain_depth_format(),
+        .width = scr_width,
+        .height = scr_height,
+        .usage = TextureUsage::TEXTURE_BINDING | TextureUsage::RENDER_ATTACHMENT,
+    });
+    g_depth_view = rendering_device->create_texture_view(g_depth_texture, TextureViewDesc{
+        .dim = TextureViewDimension::Texture2D,
+        .aspect = TextureAspect::DepthOnly,
+    });
 
     // 相同的纹理参数：屏幕输出宽高作为纹理宽高
     TextureDescRefactor texture_desc{
@@ -124,6 +143,11 @@ bool RenderingServer::init_gbuffer_resources()
     g_albedo = rendering_device->create_texture(texture_desc);
     g_albedo_view = rendering_device->create_texture_view(g_albedo, texture_view_desc);
 
+    // g-buffer SSAO
+    texture_desc.format = Format::R16Float;
+    g_ssao = rendering_device->create_texture(texture_desc);
+    g_ssao_view = rendering_device->create_texture_view(g_ssao, texture_view_desc);
+
     BindGroupLayoutDesc gbuffer_layout;
     BindGroupDesc gbuffer_bg_desc;
     gbuffer_bg_desc.label = "main-gbuffer";
@@ -143,7 +167,13 @@ bool RenderingServer::init_gbuffer_resources()
         },
     });
 
-    std::array<TextureViewHandle, 4> texture_views = {g_position_view, g_normal_view, g_metallic_roughness_view, g_albedo_view};
+    std::array<TextureViewHandle, 5> texture_views = {
+        g_position_view, 
+        g_normal_view, 
+        g_metallic_roughness_view, 
+        g_albedo_view,
+        g_ssao_view,
+    };
     uint32_t slot = 1;
     for (const auto &view : texture_views)
     {

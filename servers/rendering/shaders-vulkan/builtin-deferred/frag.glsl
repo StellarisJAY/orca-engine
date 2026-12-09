@@ -16,7 +16,8 @@ layout(set=2, binding=0) uniform sampler gbuffer_sampler;
 layout(set=2, binding=1) uniform texture2D gbuffer_position;
 layout(set=2, binding=2) uniform texture2D gbuffer_normal;
 layout(set=2, binding=3) uniform texture2D gbuffer_metallic_roughness;
-layout(set=2, binding=4) uniform texture2D gbuffer_albedo; 
+layout(set=2, binding=4) uniform texture2D gbuffer_albedo;
+layout(set=2, binding=5) uniform texture2D gbuffer_ssao;
 
 #define MAX_LIGHTS 128
 #define LIGHT_STATUS_INDEX 0
@@ -132,6 +133,7 @@ void main()
     vec3 albedo = texture(sampler2D(gbuffer_albedo, gbuffer_sampler), uv).rgb;
     vec3 ambient_color = frame_uniforms.ambient_color_strength.rgb;
     float ambient_strength = frame_uniforms.ambient_color_strength.a;
+    float ssao = texture(sampler2D(gbuffer_ssao, gbuffer_sampler), uv).r;
 
     // 光照基础数据
     vec3 V = normalize(frame_uniforms.camera_position.xyz - world_position);
