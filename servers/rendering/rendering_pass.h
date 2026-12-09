@@ -61,7 +61,9 @@ public:
     virtual void destroy() = 0;
 };
 
-class RenderingMainPass: public RenderingPass
+/// @brief 延迟渲染
+/// @brief 处理灯光和PBR光照
+class RenderingDeferredPass: public RenderingPass
 {
 public:
     void init(const RenderPassContext &context) override;
@@ -90,6 +92,8 @@ struct DepthMapPassData
     bool clear_atlas = true;
 };
 
+/// @brief 深度图渲染
+/// @brief 渲染有阴影灯光的深度图
 class RenderingDepthMapPass: public RenderingPass
 {
 public:
@@ -103,6 +107,8 @@ private:
     ShaderHandle fragment_shader;
 };
 
+/// @brief GBuffer渲染
+/// @brief 延迟渲染前置
 class RenderingGBufferPass: public RenderingPass
 {
 public:

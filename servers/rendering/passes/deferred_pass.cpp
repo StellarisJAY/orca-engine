@@ -5,11 +5,11 @@
 
 namespace
 {
-    void init_main_shaders(ShaderHandle &main_vertex_shader, ShaderHandle &main_fragment_shader)
+    void init_shaders(ShaderHandle &main_vertex_shader, ShaderHandle &main_fragment_shader)
     {
         auto rendering_device = RenderingDeviceRefactor::get_singleton();
         // 加载内置shader
-        const auto shader_binary_source = ShaderLoader::load_spirv("builtin-main");
+        const auto shader_binary_source = ShaderLoader::load_spirv("builtin-deferred");
         if (!shader_binary_source.is_valid())
         {
             throw std::runtime_error("unable to load shader sources");
@@ -32,7 +32,7 @@ namespace
     }
 }
 
-void RenderingMainPass::init(const RenderPassContext &context)
+void RenderingDeferredPass::init(const RenderPassContext &context)
 {
     auto rendering_device = RenderingDeviceRefactor::get_singleton();
 
@@ -87,7 +87,7 @@ void RenderingMainPass::init(const RenderPassContext &context)
     RenderPipelineDesc pipeline_desc;
     pipeline_desc.label = "main-pipeline";
 
-    init_main_shaders(main_vertex_shader, main_fragment_shader);
+    init_shaders(main_vertex_shader, main_fragment_shader);
     pipeline_desc.vertex.module = main_vertex_shader;
     // 延迟渲染：只画一个全屏三角形，没有顶点缓冲。
 
@@ -119,7 +119,7 @@ void RenderingMainPass::init(const RenderPassContext &context)
     main_pipeline = rendering_device->create_render_pipeline(pipeline_desc);
 }
 
-void RenderingMainPass::process(const RenderPassContext &context, const std::vector<DrawItem> &draw_items, void *custom_data)
+void RenderingDeferredPass::process(const RenderPassContext &context, const std::vector<DrawItem> &draw_items, void *custom_data)
 {
     auto rendering_device = RenderingDeviceRefactor::get_singleton();
 
@@ -154,7 +154,7 @@ void RenderingMainPass::process(const RenderPassContext &context, const std::vec
     rendering_device->pass_end(render_pass);
 }
 
-void RenderingMainPass::destroy()
+void RenderingDeferredPass::destroy()
 {
     auto rendering_device = RenderingDeviceRefactor::get_singleton();
     rendering_device->destroy_render_pipeline(main_pipeline);

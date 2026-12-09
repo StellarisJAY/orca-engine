@@ -38,7 +38,6 @@ public:
     void set_intensity(float value) { intensity = value; }
     void set_distance(float distance) { this->distance = distance; }
     void set_type(LightType type) { this->type = type; }
-
     float get_intensity() const { return intensity; }
 
     void _notification(int what) override
@@ -61,6 +60,12 @@ public:
         case NOTIFICATION_EXIT_TREE:
             rendering_server->free(rid);
             rid = 0;
+            break;
+        case NOTIFICATION_TRANSFORM_CHANGE:
+            if(rid != 0)
+            {
+                rendering_server->set_light_transform(rid, get_global_transform());
+            }
             break;
         }
     }

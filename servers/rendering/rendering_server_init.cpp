@@ -67,7 +67,7 @@ bool RenderingServer::init()
     depth_pass = memnew(RenderingDepthMapPass);
     depth_pass->init(context);
 
-    main_pass = memnew(RenderingMainPass);
+    main_pass = memnew(RenderingDeferredPass);
     main_pass->init(context);
 
     gbuffer_pass = memnew(RenderingGBufferPass);

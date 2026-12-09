@@ -6,19 +6,21 @@ add_library(orca-rendering STATIC
     rendering_device_refactor.cpp
     rendering_server.cpp
     rendering_server_init.cpp
-    resources/rendering_server_mesh.cpp
-    resources/rendering_server_texture.cpp
-    resources/rendering_server_material.cpp
-    resources/rendering_server_environment.cpp
-    resources/rendering_server_light.cpp
-    passes/rendering_main_pass.cpp
-    passes/rendering_gbuffer_pass.cpp
-    passes/rendering_shadow_pass.cpp
     rendering_storage.cpp
     rhi_validation.cpp
     shader_loader.cpp
+    
+    resources/mesh.cpp
+    resources/texture.cpp
+    resources/material.cpp
+    resources/environment.cpp
+    resources/light.cpp
     resources/skybox_cube.cpp
     resources/texture_atlas.cpp
+
+    passes/deferred_pass.cpp
+    passes/gbuffer_pass.cpp
+    passes/shadow_pass.cpp
 )
 
 target_include_directories(orca-rendering PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})
