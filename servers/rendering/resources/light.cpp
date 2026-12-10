@@ -121,7 +121,8 @@ void RenderingServer::set_light_cast_shadow(RID light, bool shadow)
         const real_t distance = light_data->shadow_distance;
         light_data->light_space_projection = Projection::create_orthogonal(-range, range,
                                                                            -range, range,
-                                                                           distance - range, distance + range);
+                                                                           distance - range, distance + range,
+                                                                           true);
         // Projection::create_orthogonal 生成的是 OpenGL 的 NDC z ∈ [-1, 1]，而 Vulkan 的
         // clip/depth 范围是 [0, 1] 且会在 z < 0 处裁剪。
         light_data->light_space_projection.columns[2].z *= 0.5;

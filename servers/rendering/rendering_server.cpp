@@ -200,7 +200,7 @@ void RenderingServer::set_camera_perspective(RID camera, real_t fovy, real_t asp
 {
     if (auto camera_data = storage.cameras.get_data(camera))
     {
-        camera_data->projection = Projection::create_perspective(fovy, aspect, near, far);
+        camera_data->projection = Projection::create_perspective(fovy, aspect, near, far, true);
     }
 }
 
@@ -208,7 +208,7 @@ void RenderingServer::set_camera_orthogonal(RID camera, real_t left, real_t righ
 {
     if (auto camera_data = storage.cameras.get_data(camera))
     {
-        camera_data->projection = Projection::create_orthogonal(left, right, bottom, top, near, far);
+        camera_data->projection = Projection::create_orthogonal(left, right, bottom, top, near, far, true);
     }
 }
 

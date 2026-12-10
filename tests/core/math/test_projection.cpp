@@ -113,3 +113,102 @@ TEST_CASE("Projection: is_orthogonal distinguishes the two")
     CHECK(Projection::create_orthogonal(-1, 1, -1, 1, 1, 10).is_orthogonal());
     CHECK_FALSE(Projection::create_perspective(60, 1.5, 1, 10).is_orthogonal());
 }
+
+TEST_CASE("Projection: flip_y negates the y row")
+{
+    // flip_y 的语义等价于左乘 diag(1, -1, 1, 1)：只取反第二行，
+    // 即每个 column 的 y 分量，其余分量不变。
+    const Projection ortho = Projection::create_orthogonal(-2, 2, -1, 1, 1, 10);
+    const Projection ortho_flipped = Projection::create_orthogonal(-2, 2, -1, 1, 1, 10, true);
+    for (int i = 0; i < 4; i++)
+    {
+        CHECK(ortho_flipped.columns[i].x == Approx(ortho.columns[i].x));
+        CHECK(ortho_flipped.columns[i].y == Approx(-ortho.columns[i].y));
+        CHECK(ortho_flipped.columns[i].z == Approx(ortho.columns[i].z));
+        CHECK(ortho_flipped.columns[i].w == Approx(ortho.columns[i].w));
+    }
+
+    const Projection perspective = Projection::create_perspective(60, 16.0 / 9.0, 1, 100);
+    const Projection perspective_flipped = Projection::create_perspective(60, 16.0 / 9.0, 1, 100, true);
+    for (int i = 0; i < 4; i++)
+    {
+        CHECK(perspective_flipped.columns[i].x == Approx(perspective.columns[i].x));
+        CHECK(perspective_flipped.columns[i].y == Approx(-perspective.columns[i].y));
+        CHECK(perspective_flipped.columns[i].z == Approx(perspective.columns[i].z));
+        CHECK(perspective_flipped.columns[i].w == Approx(perspective.columns[i].w));
+    }
+}
+
+TEST_CASE("Projection: flip_y defaults to false")
+{
+    // 不传 flip_y 与显式传 false 必须完全一致，保证既有调用点行为不变。
+    CHECK(Projection::create_orthogonal(-2, 2, -1, 1, 1, 10).data[0] == Approx(0.5));
+    CHECK(Projection::create_orthogonal(-2, 2, -1, 1, 1, 10).columns[1].y == Approx(1.0));
+
+    const Projection ortho_default = Projection::create_orthogonal(-2, 2, -1, 1, 1, 10);
+    const Projection ortho_false = Projection::create_orthogonal(-2, 2, -1, 1, 1, 10, false);
+    const Projection perspective_default = Projection::create_perspective(60, 16.0 / 9.0, 1, 100);
+    const Projection perspective_false = Projection::create_perspective(60, 16.0 / 9.0, 1, 100, false);
+    for (int i = 0; i < 4; i++)
+    {
+        CHECK(ortho_default.columns[i].is_equal_approx(ortho_false.columns[i]));
+        CHECK(perspective_default.columns[i].is_equal_approx(perspective_false.columns[i]));
+    }
+}
+
+TEST_CASE("Projection: flipped orthogonal maps the frustum to inverted NDC y")
+{
+    const Projection p = Projection::create_orthogonal(-2, 2, -1, 1, 1, 10, true);
+
+    // x 方向不受影响
+    CHECK(project_ndc(p, Vector4(-2, 0, 0, 1)).x == Approx(-1.0));
+    CHECK(project_ndc(p, Vector4(2, 0, 0, 1)).x == Approx(1.0));
+
+    // y 方向翻转：top -> -1，bottom -> +1
+    CHECK(project_ndc(p, Vector4(0, 1, 0, 1)).y == Approx(-1.0));
+    CHECK(project_ndc(p, Vector4(0, -1, 0, 1)).y == Approx(1.0));
+
+    // z 方向不受影响
+    CHECK(project_ndc(p, Vector4(0, 0, -1, 1)).z == Approx(-1.0));
+    CHECK(project_ndc(p, Vector4(0, 0, -10, 1)).z == Approx(1.0));
+
+    // 中心点仍投影到 NDC 原点
+    const Vector4 center = project_ndc(p, Vector4(0, 0, -5.5, 1));
+    CHECK(center.x == Approx(0.0));
+    CHECK(center.y == Approx(0.0));
+    CHECK(center.z == Approx(0.0));
+}
+
+TEST_CASE("Projection: flipped perspective maps the frustum to inverted NDC y")
+{
+    const real_t aspect = 16.0 / 9.0;
+    const Projection p = Projection::create_perspective(90, aspect, 1, 10, true);
+
+    // 近平面处上/下边界分别映射到 -1/+1
+    const real_t half_height = 1 * Math::tan(Math::deg_to_rad(45));
+    CHECK(project_ndc(p, Vector4(0, half_height, -1, 1)).y == Approx(-1.0));
+    CHECK(project_ndc(p, Vector4(0, -half_height, -1, 1)).y == Approx(1.0));
+
+    // x 与 z 不受影响
+    const real_t half_width = half_height * aspect;
+    CHECK(project_ndc(p, Vector4(half_width, 0, -1, 1)).x == Approx(1.0));
+    CHECK(project_ndc(p, Vector4(0, 0, -1, 1)).z == Approx(-1.0));
+    CHECK(project_ndc(p, Vector4(0, 0, -10, 1)).z == Approx(1.0));
+}
+
+TEST_CASE("Projection: flipped projections keep accessors meaningful")
+{
+    const Projection ortho = Projection::create_orthogonal(-2, 2, -1, 1, 1, 10, true);
+    CHECK(ortho.is_orthogonal());
+    CHECK(ortho.get_near() == Approx(1.0));
+    CHECK(ortho.get_far() == Approx(10.0));
+    CHECK(ortho.get_aspect() == Approx(2.0));
+
+    const real_t aspect = 16.0 / 9.0;
+    const Projection perspective = Projection::create_perspective(60, aspect, 1, 100, true);
+    CHECK_FALSE(perspective.is_orthogonal());
+    CHECK(perspective.get_fovy() == Approx(60.0));
+    CHECK(perspective.get_aspect() == Approx(aspect));
+    // 注：get_near/get_far 的公式目前只对正交投影成立（见 projection.cpp），
+    // 透视投影下 get_far 会给出错误结果，因此这里只断言不受 flip_y 影响的量。
+}
