@@ -48,7 +48,7 @@ namespace
             const real_t z = static_cast<real_t>(distrib_z(gen));
             Vector3 point(x,y,z);
             // 归一化到球面上，再随机长度到半球体内
-            point.normalized();
+            point.normalize();
             const real_t length = static_cast<real_t>(distrib_z(gen));
             point *= length;
             uniforms.kernels[i*4+0] = point.x;
@@ -77,7 +77,7 @@ namespace
         std::random_device rd;
         std::mt19937 gen(rd());
         std::uniform_real_distribution<> distrib_xy(-1.0, 1.0);
-        std::vector<Vector2> noise_data;
+        std::vector<real_t> noise_data;
 
         for(uint32_t i = 0; i < NOISE_SIZE; i++)
         {
@@ -85,20 +85,24 @@ namespace
             const real_t y = static_cast<real_t>(distrib_xy(gen));
             Vector2 vec(x, y);
             vec.normalized();
-            noise_data.push_back(vec);
+            noise_data.push_back(x);
+            noise_data.push_back(y);
+            noise_data.push_back(0.0);
+            noise_data.push_back(0.0);
         }
 
         auto rendering_device = RenderingDeviceRefactor::get_singleton();
         TextureDescRefactor desc;
         desc.width = 4;
         desc.height = 4;
+        desc.label = "ssao-tbn-noise";
         desc.usage = TextureUsage::COPY_DST | TextureUsage::TEXTURE_BINDING;
-        desc.format = Format::R16Float;
+        desc.format = Format::RGBA16Float;
         auto noise_texture = rendering_device->create_texture(desc);
 
         TextureWriteDesc write_desc;
         write_desc.data = noise_data.data();
-        write_desc.data_size = sizeof(Vector2) * 16;
+        write_desc.data_size = sizeof(real_t) * 4 * 16;
         write_desc.width = 4;
         write_desc.height = 4;
         write_desc.mip_level = 0;
@@ -136,7 +140,13 @@ void RenderingSSAOPass::init(const RenderPassContext &context)
 
     // normal gbuffer
     SamplerDesc gbuffer_sampler_desc;
+    gbuffer_sampler_desc.address_u = AddressMode::ClampToEdge;
+    gbuffer_sampler_desc.address_v = AddressMode::ClampToEdge;
+    gbuffer_sampler_desc.address_w = AddressMode::ClampToEdge;
+    gbuffer_sampler_desc.min_filter = FilterMode::Nearest;
+    gbuffer_sampler_desc.mag_filter = FilterMode::Nearest;
     gbuffer_sampler = rendering_device->create_sampler(gbuffer_sampler_desc);
+    
     bind_group_layout_desc.entries.emplace_back(BindGroupLayoutEntry{
         .binding = 0,
         .visibility = ShaderStage::FRAGMENT,
