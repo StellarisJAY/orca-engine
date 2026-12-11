@@ -23,7 +23,7 @@ void RenderingServer::destroy_singletone()
 
 void RenderingServer::destroy()
 {
-    auto rendering_device = RenderingDeviceRefactor::get_singleton();
+    auto rendering_device = RenderingDevice::get_singleton();
     rendering_device->queue_wait_idle();
 
     if (depth_pass != nullptr)
@@ -259,7 +259,7 @@ void sync_lights_buffer(const RenderingStorage &storage, const SceneData *const 
                         const GPUBufferHandle &shadow_uniform_buffer,
                         uint32_t shadow_uniform_stride)
 {
-    auto rendering_device = RenderingDeviceRefactor::get_singleton();
+    auto rendering_device = RenderingDevice::get_singleton();
     // 写入灯光uniforms
     LightUniforms lights;
     // 阴影uniform：每个开启阴影的灯光占一份，按灯光 uniform_idx 定位。
@@ -330,7 +330,7 @@ void sync_object_buffer(std::vector<DrawItem> &draw_items,
                         uint32_t object_uniform_stride,
                         const GPUBufferHandle &objects_uniform_buffer)
 {
-    auto rendering_device = RenderingDeviceRefactor::get_singleton();
+    auto rendering_device = RenderingDevice::get_singleton();
     if (draw_items.size() > max_object_count)
     {
         draw_items.resize(max_object_count);
@@ -353,7 +353,7 @@ void sync_object_buffer(std::vector<DrawItem> &draw_items,
 
 void RenderingServer::draw()
 {
-    auto rendering_device = RenderingDeviceRefactor::get_singleton();
+    auto rendering_device = RenderingDevice::get_singleton();
 
     // 数据准备 ---------------------------------------------------------------------------------
 

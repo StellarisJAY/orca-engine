@@ -5,7 +5,7 @@ namespace
 {
     SamplerHandle create_standard_material_sampler()
     {
-        auto rendering_device = RenderingDeviceRefactor::get_singleton();
+        auto rendering_device = RenderingDevice::get_singleton();
         SamplerDesc sampler_desc{
             .address_u = AddressMode::Repeat,
             .address_v = AddressMode::Repeat,
@@ -41,7 +41,7 @@ RID RenderingServer::create_material()
 
 RID RenderingServer::create_material_with_texture(const std::vector<RID> &texture_slots, int32_t slot_mask)
 {
-    auto rendering_device = RenderingDeviceRefactor::get_singleton();
+    auto rendering_device = RenderingDevice::get_singleton();
     // bind group规则，材质固定在group(1)
     // binding(0) 为uniform buffer
     // binding(1) PBR纹理共用sampler
@@ -114,7 +114,7 @@ void RenderingServer::set_material_albedo(RID mat, const Color &color)
     auto material_data = storage.materials.get_data(mat);
     validate_material_data(material_data);
     material_data->albedo = color;
-    auto rendering_device = RenderingDeviceRefactor::get_singleton();
+    auto rendering_device = RenderingDevice::get_singleton();
     real_t norm[4];
     color.normalize_rgba(norm);
     rendering_device->queue_write_buffer(material_data->uniform_buffer, 0, norm, sizeof(norm));
@@ -125,7 +125,7 @@ void RenderingServer::set_material_roughness(RID mat, float roughness)
     auto material_data = storage.materials.get_data(mat);
     validate_material_data(material_data);
     material_data->roughness = roughness;
-    auto rendering_device = RenderingDeviceRefactor::get_singleton();
+    auto rendering_device = RenderingDevice::get_singleton();
     float data[1] = {roughness};
     rendering_device->queue_write_buffer(material_data->uniform_buffer, 32, data, sizeof(float));
 }
@@ -135,7 +135,7 @@ void RenderingServer::set_material_metallic(RID mat, float metallic)
     auto material_data = storage.materials.get_data(mat);
     validate_material_data(material_data);
     material_data->metallic = metallic;
-    auto rendering_device = RenderingDeviceRefactor::get_singleton();
+    auto rendering_device = RenderingDevice::get_singleton();
     float data[1] = {metallic};
     rendering_device->queue_write_buffer(material_data->uniform_buffer, 16, data, sizeof(float));
 }
@@ -160,7 +160,7 @@ void RenderingServer::free_material(const RID mat)
     auto material_data = storage.materials.get_data(mat);
     if(material_data == nullptr)
         return;
-    auto rendering_device = RenderingDeviceRefactor::get_singleton();
+    auto rendering_device = RenderingDevice::get_singleton();
 
     // 清空views
     for(auto texture_view : material_data->texture_views)

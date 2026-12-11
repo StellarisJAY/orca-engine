@@ -11,6 +11,7 @@ struct ApplicationInitDesc
     uint32_t screen_h = 720;
     uint32_t frame_rate = 60;
     bool vsync = false;
+    bool resizable = false;
 };
 
 class Application

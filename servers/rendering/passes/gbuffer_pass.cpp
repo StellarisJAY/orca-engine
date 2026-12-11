@@ -7,7 +7,7 @@ namespace
 {
     void init_shaders(ShaderHandle &main_vertex_shader, ShaderHandle &main_fragment_shader, BufferLayout &vertex_layout)
     {
-        auto rendering_device = RenderingDeviceRefactor::get_singleton();
+        auto rendering_device = RenderingDevice::get_singleton();
         // 加载内置shader
         const auto shader_binary_source = ShaderLoader::load_spirv("builtin-gbuffer");
         if (!shader_binary_source.is_valid())
@@ -60,7 +60,7 @@ namespace
 
 void RenderingGBufferPass::init(const RenderPassContext &context)
 {
-    auto rendering_device = RenderingDeviceRefactor::get_singleton();
+    auto rendering_device = RenderingDevice::get_singleton();
     RenderPipelineDesc pipeline_desc;
     BufferLayout vertex_layout;
     init_shaders(vertex_shader, fragment_shader, vertex_layout);
@@ -99,7 +99,7 @@ void RenderingGBufferPass::init(const RenderPassContext &context)
 
 void RenderingGBufferPass::process(const RenderPassContext &context, const std::vector<DrawItem> &draw_items, void *custom_data)
 {
-    auto rendering_device = RenderingDeviceRefactor::get_singleton();
+    auto rendering_device = RenderingDevice::get_singleton();
     RenderPassDesc pass_desc;
     uint32_t swp_w, swp_h;
     rendering_device->get_swapchain_size(swp_w, swp_h);
@@ -149,7 +149,7 @@ void RenderingGBufferPass::process(const RenderPassContext &context, const std::
 
 void RenderingGBufferPass::destroy()
 {
-    auto rendering_device = RenderingDeviceRefactor::get_singleton();
+    auto rendering_device = RenderingDevice::get_singleton();
     rendering_device->destroy_render_pipeline(pipeline);
     rendering_device->destroy_pipeline_layout(pipeline_layout);
     rendering_device->destroy_shader_module(vertex_shader);

@@ -1,6 +1,6 @@
 #pragma once
 
-#include "rendering_device_refactor.h"
+#include "rendering_device.h"
 #include <vulkan/vulkan.hpp>
 #include <vulkan/vulkan_raii.hpp>
 #include <cstdint>
@@ -43,7 +43,7 @@ struct SwapChainSupportDetails {
 /// 在 begin pass 时 acquire 交换链图像，`queue_submit` 走帧 fence +
 /// image_available/render_finished semaphore 链，`present()` 呈现并推进帧。
 /// 进度见 docs/vulkan_rhi_checklist_v2.md。
-class VkRenderingDevice : public RenderingDeviceRefactor
+class VkRenderingDevice : public RenderingDevice
 {
 private:
     RenderingWindowInfo window_info;
@@ -230,7 +230,7 @@ public:
 
     // ------------------------- 纹理 / sampler --------------------------------
 
-    TextureHandle create_texture(const TextureDescRefactor &desc) override;
+    TextureHandle create_texture(const TextureDesc &desc) override;
     TextureViewHandle create_texture_view(TextureHandle texture, const TextureViewDesc &desc) override;
     SamplerHandle create_sampler(const SamplerDesc &desc) override;
     void queue_write_texture(TextureHandle texture, const TextureWriteDesc &desc) override;

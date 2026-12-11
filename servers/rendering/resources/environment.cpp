@@ -56,14 +56,14 @@ namespace
 void RenderingServer::set_skybox_cubemap(RID skybox, uint32_t width, uint32_t height, uint8_t channels, const std::vector<uint8_t> &pixels, bool srgb, bool linear_filter)
 {
     // TODO 天空盒立方体贴图
-    auto rendering_device = RenderingDeviceRefactor::get_singleton();
+    auto rendering_device = RenderingDevice::get_singleton();
     auto skybox_data = storage.skyboxes.get_data(skybox);
     if (skybox_data == nullptr)
     {
         throw std::invalid_argument("invalid skybox RID");
     }
     // 
-    TextureDescRefactor cubemap_desc;
+    TextureDesc cubemap_desc;
     cubemap_desc.label = "skybox_cubemap_texture";
     cubemap_desc.dim = TextureDimension::Cube;
     cubemap_desc.format = get_cubemap_texture_format(channels, srgb);

@@ -2,7 +2,7 @@
 
 #include <vulkan/vulkan.hpp>
 
-#include "rendering_device_refactor.h"
+#include "rendering_device.h"
 
 // =============================================================================
 // Vulkan 格式 / 用途映射（纯逻辑，不产生 Vulkan 调用）。

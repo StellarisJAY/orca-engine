@@ -125,7 +125,7 @@ void VkRenderingDevice::destroy_shader_module(ShaderHandle handle)
 /// vkGetImageMemoryRequirements2 的结果分配一块设备本地显存并绑定。创建后的
 /// image 处于 eUndefined 布局、内容未定义；内容由 queue_write_texture 上传，
 /// mip 层由 generate_mip_map 生成（两者都会把整张图切到 resting_layout）。
-TextureHandle VkRenderingDevice::create_texture(const TextureDescRefactor &desc)
+TextureHandle VkRenderingDevice::create_texture(const TextureDesc &desc)
 {
     TextureHandle texture;
 

@@ -7,7 +7,7 @@ namespace
 {
     void init_shaders(ShaderHandle &main_vertex_shader, ShaderHandle &main_fragment_shader)
     {
-        auto rendering_device = RenderingDeviceRefactor::get_singleton();
+        auto rendering_device = RenderingDevice::get_singleton();
         // 加载内置shader
         const auto shader_binary_source = ShaderLoader::load_spirv("builtin-deferred");
         if (!shader_binary_source.is_valid())
@@ -34,7 +34,7 @@ namespace
 
 void RenderingDeferredPass::init(const RenderPassContext &context)
 {
-    auto rendering_device = RenderingDeviceRefactor::get_singleton();
+    auto rendering_device = RenderingDevice::get_singleton();
 
     // 阴影 atlas 使用比较采样器：shader 里声明为 sampler2DShadow，由硬件执行
     SamplerDesc depthmap_sampler_desc;
@@ -121,7 +121,7 @@ void RenderingDeferredPass::init(const RenderPassContext &context)
 
 void RenderingDeferredPass::process(const RenderPassContext &context, const std::vector<DrawItem> &draw_items, void *custom_data)
 {
-    auto rendering_device = RenderingDeviceRefactor::get_singleton();
+    auto rendering_device = RenderingDevice::get_singleton();
 
     uint32_t viewport_w, viewport_h;
     rendering_device->get_swapchain_size(viewport_w, viewport_h);
@@ -156,7 +156,7 @@ void RenderingDeferredPass::process(const RenderPassContext &context, const std:
 
 void RenderingDeferredPass::destroy()
 {
-    auto rendering_device = RenderingDeviceRefactor::get_singleton();
+    auto rendering_device = RenderingDevice::get_singleton();
     rendering_device->destroy_render_pipeline(main_pipeline);
     rendering_device->destroy_pipeline_layout(main_pipeline_layout);
     rendering_device->destroy_bind_group(lights_bind_group);

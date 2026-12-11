@@ -6,7 +6,7 @@
 #include "math/vector2.h"
 #include "math/vector3.h"
 #include "math/color.h"
-#include "rendering_device_refactor.h"
+#include "rendering_device.h"
 #include <cstdint>
 #include <vector>
 #include "resources/texture_atlas.h"

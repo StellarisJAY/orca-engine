@@ -1,6 +1,6 @@
 #include "application.h"
 #include "window.h"
-#include "rendering_device_refactor.h"
+#include "rendering_device.h"
 #include "rendering_server.h"
 #include "os/memory.h"
 #include "os/time.h"
@@ -14,8 +14,8 @@ bool Application::init(const ApplicationInitDesc &desc)
     ResourceLoader::create_singleton();
     ResourceCache::create_singleton();
     // 创建rendering device
-    RenderingDeviceRefactor::create_singleton();
-    auto device = RenderingDeviceRefactor::get_singleton();
+    RenderingDevice::create_singleton();
+    auto device = RenderingDevice::get_singleton();
     if (!device)
     {
         std::fprintf(stderr, "[ERROR] rendering device is not available in this build\n");
@@ -27,6 +27,7 @@ bool Application::init(const ApplicationInitDesc &desc)
     d.height = desc.screen_h;
     d.width = desc.screen_w;
     d.visible = true;
+    d.resizable = desc.resizable;
     d.driver = device->get_default_driver();
 
     // 创建窗口
@@ -67,6 +68,7 @@ bool Application::init(const ApplicationInitDesc &desc)
 
 void Application::window_event_callback(const WindowEvent &event)
 {
+    auto rendering_server = RenderingServer::get_singleton();
     InputEvent input_event;
     input_event.key_code = event.key_code;
     input_event.pressed = event.pressed;
@@ -95,6 +97,9 @@ void Application::window_event_callback(const WindowEvent &event)
         break;
     case WindowEventType::Focus:
         input_event.type = InputEventType::WindowFocus;
+        break;
+    case WindowEventType::WindowSize:
+        rendering_server->resize(event.w, event.h);
         break;
     default:
         // TODO more types
@@ -130,7 +135,7 @@ void Application::shutdown()
     Input::destroy_singleton();
 
     RenderingServer::destroy_singletone();
-    RenderingDeviceRefactor::destroy_singleton();
+    RenderingDevice::destroy_singleton();
     ResourceLoader::destroy_singleton();
     ResourceCache::destroy_singleton();
     window->shutdown();

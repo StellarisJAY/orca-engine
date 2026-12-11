@@ -187,7 +187,7 @@ void RenderingServer::set_light_intensity(RID light, float intensity)
 
 void RenderingServer::free_light(RID light)
 {
-    auto rendering_device = RenderingDeviceRefactor::get_singleton();
+    auto rendering_device = RenderingDevice::get_singleton();
     auto light_data = storage.lights.get_data(light);
     if (light_data == nullptr)
         return;

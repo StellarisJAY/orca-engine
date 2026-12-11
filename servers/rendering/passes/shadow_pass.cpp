@@ -7,7 +7,7 @@ namespace
 {
     void init_depth_map_shaders(ShaderHandle &vertex_shader, ShaderHandle &fragment_shader, BufferLayout &vertex_layout)
     {
-        auto rendering_device = RenderingDeviceRefactor::get_singleton();
+        auto rendering_device = RenderingDevice::get_singleton();
         const auto shader_source = ShaderLoader::load_spirv("builtin-depth");
         if (!shader_source.is_valid())
         {
@@ -37,7 +37,7 @@ namespace
 
 void RenderingDepthMapPass::init(const RenderPassContext &context)
 {
-    auto rendering_device = RenderingDeviceRefactor::get_singleton();
+    auto rendering_device = RenderingDevice::get_singleton();
     RenderPipelineDesc pipeline_desc;
     pipeline_desc.label = "depth-map";
     BufferLayout vertex_layout;
@@ -67,7 +67,7 @@ void RenderingDepthMapPass::init(const RenderPassContext &context)
 
 void RenderingDepthMapPass::process(const RenderPassContext &context, const std::vector<DrawItem> &draw_items, void *custom_data)
 {
-    auto rendering_device = RenderingDeviceRefactor::get_singleton();
+    auto rendering_device = RenderingDevice::get_singleton();
     auto data = static_cast<DepthMapPassData *>(custom_data);
     if (!data)
         throw std::runtime_error("invalid depth pass data");
@@ -105,7 +105,7 @@ void RenderingDepthMapPass::process(const RenderPassContext &context, const std:
 
 void RenderingDepthMapPass::destroy()
 {
-    auto rendering_device = RenderingDeviceRefactor::get_singleton();
+    auto rendering_device = RenderingDevice::get_singleton();
     rendering_device->destroy_render_pipeline(depthmap_pipeline);
     rendering_device->destroy_pipeline_layout(pipeline_layout);
     rendering_device->destroy_shader_module(vertex_shader);

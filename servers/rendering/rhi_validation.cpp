@@ -286,7 +286,7 @@ bool rhi_validate_buffer_write(uint64_t buffer_size, uint64_t offset, uint64_t s
     return true;
 }
 
-bool rhi_validate_texture_desc(const TextureDescRefactor &desc, std::string &error)
+bool rhi_validate_texture_desc(const TextureDesc &desc, std::string &error)
 {
     if (desc.format == Format::Undefined)
         return fail(error, "format is Undefined");

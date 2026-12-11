@@ -2,7 +2,7 @@
 
 #include <vulkan/vulkan.hpp>
 
-#include "rendering_device_refactor.h"
+#include "rendering_device.h"
 
 // =============================================================================
 // Vulkan 图像布局（layout）与屏障（barrier）的集中映射。

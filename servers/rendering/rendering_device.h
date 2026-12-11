@@ -252,11 +252,11 @@ public:
     constexpr static uint8_t STORAGE = 1 << 4; // shader写入
 };
 
-struct TextureDescRefactor
+struct TextureDesc
 {
     std::string label;
     TextureDimension dim = TextureDimension::Texture2D;
-    /// @brief 像素格式；深度图使用 Depth32Float
+    /// @brief 像素格式
     Format format = Format::Undefined;
     uint32_t width = 0;
     uint32_t height = 0;
@@ -677,10 +677,10 @@ struct ShaderModuleDesc
 ///   - 后端专有细节（Vulkan 的 layout/barrier/descriptor pool）
 ///     必须封装在 Vulkan 后端内部，不得出现在本头文件里；
 ///   - 头文件不依赖 math / core 模块，保持渲染层内部自洽。
-class RenderingDeviceRefactor
+class RenderingDevice
 {
 public:
-    virtual ~RenderingDeviceRefactor() = default;
+    virtual ~RenderingDevice() = default;
 
     // ------------------------ 初始化流程 -------------------------------------
 
@@ -754,7 +754,7 @@ public:
 
     // ------------------------- 纹理 / sampler --------------------------------
 
-    virtual TextureHandle create_texture(const TextureDescRefactor &desc) = 0;
+    virtual TextureHandle create_texture(const TextureDesc &desc) = 0;
     virtual TextureViewHandle create_texture_view(TextureHandle texture, const TextureViewDesc &desc) = 0;
     virtual SamplerHandle create_sampler(const SamplerDesc &desc) = 0;
     /// @brief 上传纹理内容（立即同步写入，不是队列批次）。
@@ -899,10 +899,10 @@ public:
     static void create_singleton(RenderingDriverType driver);
     static void destroy_singleton();
     static RenderingDriverType get_default_driver();
-    static std::shared_ptr<RenderingDeviceRefactor> get_singleton() { return singleton; }
+    static std::shared_ptr<RenderingDevice> get_singleton() { return singleton; }
 
 private:
-    static std::shared_ptr<RenderingDeviceRefactor> singleton;
+    static std::shared_ptr<RenderingDevice> singleton;
 };
 
-inline std::shared_ptr<RenderingDeviceRefactor> RenderingDeviceRefactor::singleton;
+inline std::shared_ptr<RenderingDevice> RenderingDevice::singleton;

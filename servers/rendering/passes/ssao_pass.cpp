@@ -11,7 +11,7 @@ namespace
 
     void init_shaders(ShaderHandle &vertex_shader, ShaderHandle &fragment_shader)
     {
-        auto rendering_device = RenderingDeviceRefactor::get_singleton();
+        auto rendering_device = RenderingDevice::get_singleton();
         // 加载内置shader
         const auto shader_binary_source = ShaderLoader::load_spirv("builtin-ssao");
         if (!shader_binary_source.is_valid())
@@ -58,7 +58,7 @@ namespace
         }
 
         // 创建uniform buffer并写入
-        auto rendering_device = RenderingDeviceRefactor::get_singleton();
+        auto rendering_device = RenderingDevice::get_singleton();
         GPUBufferDesc desc;
         desc.label = "ssao-uniform";
         desc.usage = GPUBufferUsage::COPY_DST | GPUBufferUsage::UNIFORM;
@@ -91,8 +91,8 @@ namespace
             noise_data.push_back(0.0);
         }
 
-        auto rendering_device = RenderingDeviceRefactor::get_singleton();
-        TextureDescRefactor desc;
+        auto rendering_device = RenderingDevice::get_singleton();
+        TextureDesc desc;
         desc.width = 4;
         desc.height = 4;
         desc.label = "ssao-tbn-noise";
@@ -114,7 +114,7 @@ namespace
 
 void RenderingSSAOPass::init(const RenderPassContext &context)
 {
-    auto rendering_device = RenderingDeviceRefactor::get_singleton();
+    auto rendering_device = RenderingDevice::get_singleton();
     // SSAO 采样点uniform
     uniform_buffer = generate_sample_positions();
 
@@ -245,7 +245,7 @@ void RenderingSSAOPass::process(const RenderPassContext &context,
                                 const std::vector<DrawItem> &draw_items,
                                 void *custom_data)
 {
-    auto rendering_device = RenderingDeviceRefactor::get_singleton();
+    auto rendering_device = RenderingDevice::get_singleton();
     uint32_t w, h;
     rendering_device->get_swapchain_size(w, h);
 
@@ -270,7 +270,7 @@ void RenderingSSAOPass::process(const RenderPassContext &context,
 
 void RenderingSSAOPass::destroy()
 {
-    auto rendering_device = RenderingDeviceRefactor::get_singleton();
+    auto rendering_device = RenderingDevice::get_singleton();
     rendering_device->destroy_render_pipeline(pipeline);
     rendering_device->destroy_pipeline_layout(pipeline_layout);
     rendering_device->destroy_bind_group(bind_group);

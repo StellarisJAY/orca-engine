@@ -1,6 +1,6 @@
 #pragma once
 
-#include "rendering_device_refactor.h"
+#include "rendering_device.h"
 #include "rendering_uniforms.h"
 
 /// @brief 纹理集里的一张子纹理。

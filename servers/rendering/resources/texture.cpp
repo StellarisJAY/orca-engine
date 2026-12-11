@@ -40,9 +40,9 @@ namespace
             throw std::invalid_argument("invalid texture size");
         }
 
-        auto rendering_device = RenderingDeviceRefactor::get_singleton();
+        auto rendering_device = RenderingDevice::get_singleton();
 
-        TextureDescRefactor desc;
+        TextureDesc desc;
         desc.dim = dim;
         desc.width = width;
         desc.height = height;
@@ -109,7 +109,7 @@ void RenderingServer::set_texture_sampler(RID texture, bool repeat, bool linear_
     desc.min_filter = linear_filter ? FilterMode::Linear : FilterMode::Nearest;
     desc.mipmap_filter = linear_filter ? FilterMode::Linear : FilterMode::Nearest;
 
-    auto rendering_device = RenderingDeviceRefactor::get_singleton();
+    auto rendering_device = RenderingDevice::get_singleton();
     texture_data->sampler = rendering_device->create_sampler(desc);
     texture_data->linear_filter = linear_filter;
     texture_data->repeat = repeat;
@@ -144,7 +144,7 @@ void RenderingServer::write_texture(RID texture, uint8_t layer, uint32_t x, uint
         throw std::invalid_argument("invalid texture rid, handle is invalid");
     }
 
-    auto rendering_device = RenderingDeviceRefactor::get_singleton();
+    auto rendering_device = RenderingDevice::get_singleton();
 
     TextureWriteDesc desc;
     desc.array_layer = layer;
@@ -188,7 +188,7 @@ void RenderingServer::generate_texture_mipmap(RID texture)
     if (!texture_data->mipmap || !texture_data->handle.is_valid())
         return;
 
-    auto rendering_device = RenderingDeviceRefactor::get_singleton();
+    auto rendering_device = RenderingDevice::get_singleton();
     rendering_device->generate_mip_map(texture_data->handle);
 }
 
@@ -197,7 +197,7 @@ void RenderingServer::free_texture(RID texture)
     auto texture_data = storage.textures.get_data(texture);
     if (texture_data == nullptr)
         return;
-    auto rendering_device = RenderingDeviceRefactor::get_singleton();
+    auto rendering_device = RenderingDevice::get_singleton();
     rendering_device->destroy_sampler(texture_data->sampler);
     rendering_device->destroy_texture(texture_data->handle);
     storage.textures.free(texture);

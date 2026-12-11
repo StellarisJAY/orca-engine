@@ -112,6 +112,8 @@ public:
     bool init_frame_object_uniforms();
     bool init_lights_resources();
 
+    void resize(uint32_t width, uint32_t height);
+
     void destroy();
 
     // 场景资源

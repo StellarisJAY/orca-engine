@@ -26,9 +26,9 @@ void TextureAtlas::init(const TextureAtlasDesc &desc)
         throw std::invalid_argument("invalid atlas format");
     }
 
-    auto rendering_device = RenderingDeviceRefactor::get_singleton();
+    auto rendering_device = RenderingDevice::get_singleton();
 
-    TextureDescRefactor texture_desc;
+    TextureDesc texture_desc;
     texture_desc.dim = TextureDimension::Texture2D;
     texture_desc.width = desc.width;
     texture_desc.height = desc.height;
@@ -90,7 +90,7 @@ void TextureAtlas::init(const TextureAtlasDesc &desc)
 
 void TextureAtlas::destroy()
 {
-    auto rendering_device = RenderingDeviceRefactor::get_singleton();
+    auto rendering_device = RenderingDevice::get_singleton();
     if (rendering_device)
     {
         // 视图持有父纹理的非拥有指针，必须先销毁视图。
@@ -180,7 +180,7 @@ void TextureAtlas::write(const TextureAtlasEntry &entry, uint32_t x, uint32_t y,
     write_desc.data = pixels.data();
     write_desc.data_size = pixels.size();
 
-    auto rendering_device = RenderingDeviceRefactor::get_singleton();
+    auto rendering_device = RenderingDevice::get_singleton();
     rendering_device->queue_write_texture(atlas, write_desc);
 }
 

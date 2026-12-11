@@ -1,5 +1,5 @@
 #include "rendering_server.h"
-#include "rendering_device_refactor.h"
+#include "rendering_device.h"
 
 RID RenderingServer::create_mesh()
 {
@@ -16,7 +16,7 @@ void RenderingServer::add_mesh_surface(
     const std::vector<Vector3> &bitangents,
     const std::vector<uint32_t> &indices)
 {
-    const auto rendering_device = RenderingDeviceRefactor::get_singleton();
+    const auto rendering_device = RenderingDevice::get_singleton();
     MeshData *data = storage.meshes.get_data(mesh);
     if (data == nullptr)
         return;
@@ -94,7 +94,7 @@ void RenderingServer::free_mesh(RID mesh)
 {
     auto mesh_data = storage.meshes.get_data(mesh);
     if(!mesh_data) return;
-    auto rendering_device = RenderingDeviceRefactor::get_singleton();
+    auto rendering_device = RenderingDevice::get_singleton();
 
     for(const auto &surface : mesh_data->surfaces)
     {

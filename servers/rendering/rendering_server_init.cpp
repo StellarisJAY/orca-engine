@@ -5,7 +5,7 @@
 
 bool RenderingServer::init()
 {
-    auto rendering_device = RenderingDeviceRefactor::get_singleton();
+    auto rendering_device = RenderingDevice::get_singleton();
 
     // bindGroup layout：材质和纹理
     BindGroupLayoutDesc group1_desc;
@@ -93,12 +93,12 @@ bool RenderingServer::init_default_resources()
 /// @return
 bool RenderingServer::init_gbuffer_resources()
 {
-    auto rendering_device = RenderingDeviceRefactor::get_singleton();
+    auto rendering_device = RenderingDevice::get_singleton();
     uint32_t scr_width, scr_height;
     rendering_device->get_swapchain_size(scr_width, scr_height);
 
     // g-buffer 输出深度图
-    g_depth_texture = rendering_device->create_texture(TextureDescRefactor{
+    g_depth_texture = rendering_device->create_texture(TextureDesc{
         .dim = TextureDimension::Texture2D,
         .format = rendering_device->get_swapchain_depth_format(),
         .width = scr_width,
@@ -111,7 +111,7 @@ bool RenderingServer::init_gbuffer_resources()
     });
 
     // 相同的纹理参数：屏幕输出宽高作为纹理宽高
-    TextureDescRefactor texture_desc{
+    TextureDesc texture_desc{
         .dim = TextureDimension::Texture2D,
         .width = scr_width,
         .height = scr_height,
@@ -209,7 +209,7 @@ bool RenderingServer::init_gbuffer_resources()
 
 bool RenderingServer::init_frame_object_uniforms()
 {
-    auto rendering_device = RenderingDeviceRefactor::get_singleton();
+    auto rendering_device = RenderingDevice::get_singleton();
     // 创建帧全局uniform buffer
     GPUBufferDesc frame_uniforms_desc;
     frame_uniforms_desc.label = "frame_uniforms";
@@ -306,7 +306,7 @@ bool RenderingServer::init_lights_resources()
     light_uniform_indices.resize(MAX_LIGHTS);
     std::fill(light_uniform_indices.begin(), light_uniform_indices.end(), false);
     
-    auto rendering_device = RenderingDeviceRefactor::get_singleton();
+    auto rendering_device = RenderingDevice::get_singleton();
     GPUBufferDesc desc;
     desc.label = "main-lights-uniform";
     desc.usage = GPUBufferUsage::COPY_DST | GPUBufferUsage::UNIFORM;
@@ -382,4 +382,60 @@ bool RenderingServer::init_lights_resources()
     }
 
     return true;
+}
+
+void RenderingServer::resize(uint32_t width, uint32_t height)
+{
+    auto rendering_device = RenderingDevice::get_singleton();
+
+    rendering_device->queue_wait_idle();
+    // 重建交换链
+    rendering_device->resize_swapchain(width, height);
+    // gbuffer是交换链大小，需要重建gbuffer
+    if(gbuffer_pass)
+        gbuffer_pass->destroy();
+    rendering_device->destroy_bind_group(gbuffer_bind_group);
+    rendering_device->destroy_bind_group_layout(gbuffer_bg_layout);
+    rendering_device->destroy_sampler(gbuffer_sampler);
+    rendering_device->destroy_texture_view(g_position_view);
+    rendering_device->destroy_texture_view(g_normal_view);
+    rendering_device->destroy_texture_view(g_metallic_roughness_view);
+    rendering_device->destroy_texture_view(g_albedo_view);
+    rendering_device->destroy_texture_view(g_depth_view);
+    rendering_device->destroy_texture_view(g_ssao_view);
+    rendering_device->destroy_texture(g_position);
+    rendering_device->destroy_texture(g_normal);
+    rendering_device->destroy_texture(g_metallic_roughness);
+    rendering_device->destroy_texture(g_albedo);
+    rendering_device->destroy_texture(g_depth_texture);
+    rendering_device->destroy_texture(g_ssao);
+    init_gbuffer_resources();
+    
+    // SSAO有输出gbuffer，需要重建
+    if(ssao_pass)
+        ssao_pass->destroy();
+    
+    // deferred pass引用了gbuffer，需要重建
+    if(main_pass)
+        main_pass->destroy();
+    
+    RenderPassContext context;
+    context.frame_obj_bind_group = frame_obj_bind_group;
+    context.frame_uniform_buffer = frame_uniform_buffer;
+    context.frame_objects_layout = frame_objects_layout;
+    context.objects_uniform_buffer = objects_uniform_buffer;
+    context.material_layout = material_layout;
+    
+    context.g_position = g_position_view;
+    context.g_normal = g_normal_view;
+    context.g_metallic_roughness = g_metallic_roughness_view;
+    context.gbuffer_bg_layout = gbuffer_bg_layout;
+    context.gbuffer_bind_group = gbuffer_bind_group;
+    context.g_depth_view = g_depth_view;
+    if(gbuffer_pass)
+        gbuffer_pass->init(context);
+    if(ssao_pass)
+        ssao_pass->init(context);
+    if(main_pass)
+        main_pass->init(context);
 }

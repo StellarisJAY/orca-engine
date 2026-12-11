@@ -4,7 +4,7 @@
 #include <string>
 #include <vector>
 
-#include "rendering_device_refactor.h"
+#include "rendering_device.h"
 
 // =============================================================================
 // 后端无关的 RHI 描述校验。
@@ -47,7 +47,7 @@ bool rhi_validate_buffer_desc(const GPUBufferDesc &desc, std::string &error);
 bool rhi_validate_buffer_write(uint64_t buffer_size, uint64_t offset, uint64_t size, std::string &error);
 
 /// @brief 校验纹理描述。
-bool rhi_validate_texture_desc(const TextureDescRefactor &desc, std::string &error);
+bool rhi_validate_texture_desc(const TextureDesc &desc, std::string &error);
 
 /// @brief 纹理视图校验所需的父纹理信息（后端从自己的纹理对象填充）。
 struct RhiTextureInfo
