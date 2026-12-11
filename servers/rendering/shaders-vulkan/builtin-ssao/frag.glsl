@@ -49,11 +49,11 @@ void main()
         // 转到NDC
         pos = frame_uniforms.projection * frame_uniforms.view * pos;
         vec3 sample_pos = pos.xyz / pos.w;
-        sample_pos = sample_pos * 0.5 + 0.5;
+        vec2 sample_uv = sample_pos.xy * 0.5 + 0.5;
         // 采样点深度
-        float sample_depth = texture(gbuffer_depth, sample_pos.xy).r;
+        float sample_depth = texture(gbuffer_depth, sample_uv).r;
         // float rangeCheck = smoothstep(0.0, 1.0, RADIUS / abs(frag_pos.z - sample_depth));
-        occlusion += (sample_depth >= sample_pos.z ? 1.0 : 0.0);    
+        occlusion += (sample_depth < sample_pos.z ? 1.0 : 0.0);    
     }
     // 采样均值
     g_ssao_factor = 1.0 - occlusion / SSAO_KERNEL_SIZE;

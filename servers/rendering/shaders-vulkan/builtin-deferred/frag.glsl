@@ -138,7 +138,7 @@ void main()
     // 光照基础数据
     vec3 V = normalize(frame_uniforms.camera_position.xyz - world_position);
     float NdotV = max(dot(V, normal), 0.001); // 法线与视角方向
-    vec3 ambient = albedo * ambient_color * ambient_strength; // 环境光,无光区域颜色
+    vec3 ambient = albedo * ambient_color * ambient_strength * ssao; // 环境光,无光区域颜色
     
     vec3 out_color = ambient;
     vec3 f_diffuse = albedo / PI;
@@ -213,6 +213,5 @@ void main()
             shadow = ShadowMap(world_position, light_space_view, light_space_proj, depthmap_id, NdotL);
         out_color += Lo * (1.0 - shadow);
     }
-
     frag_color = vec4(out_color, 1.0);
 }

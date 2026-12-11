@@ -91,7 +91,7 @@ void RenderingGBufferPass::init(const RenderPassContext &context)
     pipeline_desc.primitive.front_face = Primitive::FrontFace::CCW;
     pipeline_desc.primitive.topology = Primitive::Topology::TriangleList;
     pipeline_desc.depth_stencil.depth_compare = CompareFunction::LessEqual;
-    pipeline_desc.depth_stencil.format = Format::Depth32Float;
+    pipeline_desc.depth_stencil.format = rendering_device->get_swapchain_depth_format();
     pipeline_desc.depth_stencil.depth_write_enabled = true;
 
     pipeline = rendering_device->create_render_pipeline(pipeline_desc);

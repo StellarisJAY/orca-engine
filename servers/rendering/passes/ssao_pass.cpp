@@ -97,7 +97,7 @@ namespace
         desc.height = 4;
         desc.label = "ssao-tbn-noise";
         desc.usage = TextureUsage::COPY_DST | TextureUsage::TEXTURE_BINDING;
-        desc.format = Format::RGBA16Float;
+        desc.format = Format::RGBA32Float;
         auto noise_texture = rendering_device->create_texture(desc);
 
         TextureWriteDesc write_desc;
