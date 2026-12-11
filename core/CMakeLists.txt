@@ -12,6 +12,7 @@ add_library(orca-math STATIC
     math/transform_2d.cpp
     math/transform_3d.cpp
     math/projection.cpp
+    math/aabb.cpp
 )
 
 target_include_directories(orca-math PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})

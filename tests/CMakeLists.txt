@@ -7,6 +7,7 @@ add_executable(orca-tests
     core/math/test_transform_2d.cpp
     core/math/test_transform_3d.cpp
     core/math/test_projection.cpp
+    core/math/test_aabb.cpp
     core/object/test_ref_counted.cpp
     core/object/test_rid.cpp
     core/os/test_memory.cpp
