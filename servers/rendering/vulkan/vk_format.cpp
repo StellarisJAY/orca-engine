@@ -15,6 +15,7 @@ bool vk_format_info(Format format, vk::Format &out)
     case Format::R16Float: out = vk::Format::eR16Sfloat; return true;
     case Format::RG16Float: out = vk::Format::eR16G16Sfloat; return true;
     case Format::RGBA16Float: out = vk::Format::eR16G16B16A16Sfloat; return true;
+    case Format::RGBA32Float: out = vk::Format::eR32G32B32A32Sfloat; return true;
     case Format::Depth32Float: out = vk::Format::eD32Sfloat; return true;
     case Format::Undefined:
     default:
@@ -34,6 +35,7 @@ bool vk_format_from_vulkan(vk::Format format, Format &out)
     case vk::Format::eB8G8R8A8Srgb: out = Format::BGRA8UnormSrgb; return true;
     case vk::Format::eR16Sfloat: out = Format::R16Float; return true;
     case vk::Format::eR16G16B16A16Sfloat: out = Format::RGBA16Float; return true;
+    case vk::Format::eR32G32B32A32Sfloat: out = Format::RGBA32Float; return true;
     case vk::Format::eD32Sfloat: out = Format::Depth32Float; return true;
     default:
         return false;

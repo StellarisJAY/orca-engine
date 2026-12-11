@@ -252,6 +252,7 @@ uint32_t rhi_format_texel_size(Format format)
     case Format::BGRA8UnormSrgb:
     case Format::Depth32Float: return 4;
     case Format::RGBA16Float: return 8;
+    case Format::RGBA32Float: return 16;
     case Format::Undefined:
     default: return 0;
     }

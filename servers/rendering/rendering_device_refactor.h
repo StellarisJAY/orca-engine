@@ -166,6 +166,7 @@ enum class Format
     R16Float,
     RG16Float,
     RGBA16Float,
+    RGBA32Float,
     Depth32Float,
     /// @brief Vulkan 交换链在部分平台只提供 BGRA 通道顺序。
     BGRA8Unorm,
