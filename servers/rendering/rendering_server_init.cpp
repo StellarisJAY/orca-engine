@@ -368,18 +368,22 @@ bool RenderingServer::init_lights_resources()
 RenderPassContext RenderingServer::get_pass_context() const
 {
     RenderPassContext context;
+    context.encoder = encoder;
     context.frame_obj_bind_group = frame_obj_bind_group;
     context.frame_uniform_buffer = frame_uniform_buffer;
     context.frame_objects_layout = frame_objects_layout;
     context.objects_uniform_buffer = objects_uniform_buffer;
     context.material_layout = material_layout;
-    
+    context.object_uniform_stride = object_uniform_stride;
+
+    context.gbuffer_bg_layout = gbuffer_bg_layout;
+    context.gbuffer_bind_group = gbuffer_bind_group;
     context.g_position = g_position_view;
     context.g_normal = g_normal_view;
     context.g_metallic_roughness = g_metallic_roughness_view;
-    context.gbuffer_bg_layout = gbuffer_bg_layout;
-    context.gbuffer_bind_group = gbuffer_bind_group;
+    context.g_albedo = g_albedo_view;
     context.g_depth_view = g_depth_view;
+    context.g_ssao = g_ssao_view;
 
     context.lights_buffer = lights_buffer;
     context.shadow_uniform_buffer = shadow_uniform_buffer;
@@ -387,6 +391,7 @@ RenderPassContext RenderingServer::get_pass_context() const
     context.shadow_layout = shadow_layout;
     context.shadow_uniform_stride = shadow_uniform_stride;
     context.lights_depthmap_atlas = lights_depth_atlas.get_texture_view();
+
     return context;
 }
 
