@@ -46,7 +46,7 @@ void RenderingDepthMapPass::init(const RenderPassContext &context)
     pipeline_desc.vertex.buffers.emplace_back(vertex_layout);
     pipeline_desc.fragment.module = fragment_shader;
     // 纯深度 pass 不需要颜色目标，但 Vulkan 接口仍要求提供 fragment 模块。
-    pipeline_desc.depth_stencil.format = Format::Depth32Float;
+    pipeline_desc.depth_stencil.format = rendering_device->get_swapchain_depth_format();
     pipeline_desc.depth_stencil.depth_compare = CompareFunction::LessEqual;
     pipeline_desc.depth_stencil.depth_write_enabled = true;
 

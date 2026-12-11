@@ -318,7 +318,7 @@ bool RenderingServer::init_lights_resources()
     
     // 灯光深度图atlas
     TextureAtlasDesc atlas_desc;
-    atlas_desc.format = Format::Depth32Float;
+    atlas_desc.format = rendering_device->get_swapchain_depth_format();
     atlas_desc.width = DEPTH_MAP_ATLAS_SIZE;
     atlas_desc.height = DEPTH_MAP_ATLAS_SIZE;
     atlas_desc.entry_width = DEPTH_MAP_W;
