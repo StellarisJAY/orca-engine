@@ -459,29 +459,7 @@ void RenderingServer::draw()
 
     encoder = rendering_device->create_command_encoder();
 
-    RenderPassContext context{
-        .encoder = encoder,
-        .frame_uniform_buffer = frame_uniform_buffer,
-        .objects_uniform_buffer = objects_uniform_buffer,
-        .frame_obj_bind_group = frame_obj_bind_group,
-        .frame_objects_layout = frame_objects_layout,
-        .material_layout = material_layout,
-        .object_uniform_stride = object_uniform_stride,
-        .gbuffer_bind_group = gbuffer_bind_group,
-        .gbuffer_bg_layout = gbuffer_bg_layout,
-        .g_position = g_position_view,
-        .g_normal = g_normal_view,
-        .g_metallic_roughness = g_metallic_roughness_view,
-        .g_albedo = g_albedo_view,
-        .g_depth_view = g_depth_view,
-        .g_ssao = g_ssao_view,
-        .lights_buffer = lights_buffer,
-        .lights_depthmap_atlas = lights_depth_atlas.get_texture_view(),
-        .shadow_uniform_buffer = shadow_uniform_buffer,
-        .shadow_bind_group = shadow_bind_group,
-        .shadow_layout = shadow_layout,
-        .shadow_uniform_stride = shadow_uniform_stride,
-    };
+    const RenderPassContext context = get_pass_context();
 
     // 阴影深度图：每个开启阴影的灯光绘制到 atlas 中自己的槽位
     const uint32_t atlas_columns = std::max<uint32_t>(1, lights_depth_atlas.get_columns());

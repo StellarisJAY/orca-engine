@@ -46,26 +46,7 @@ bool RenderingServer::init()
     if (!init_default_resources())
         return false;
 
-    RenderPassContext context;
-    context.frame_obj_bind_group = frame_obj_bind_group;
-    context.frame_uniform_buffer = frame_uniform_buffer;
-    context.frame_objects_layout = frame_objects_layout;
-    context.objects_uniform_buffer = objects_uniform_buffer;
-    context.material_layout = material_layout;
-    
-    context.g_position = g_position_view;
-    context.g_normal = g_normal_view;
-    context.g_metallic_roughness = g_metallic_roughness_view;
-    context.gbuffer_bg_layout = gbuffer_bg_layout;
-    context.gbuffer_bind_group = gbuffer_bind_group;
-    context.g_depth_view = g_depth_view;
-
-    context.lights_buffer = lights_buffer;
-    context.shadow_uniform_buffer = shadow_uniform_buffer;
-    context.shadow_bind_group = shadow_bind_group;
-    context.shadow_layout = shadow_layout;
-    context.shadow_uniform_stride = shadow_uniform_stride;
-    context.lights_depthmap_atlas = lights_depth_atlas.get_texture_view();
+    const RenderPassContext context = get_pass_context();
 
     depth_pass = memnew(RenderingDepthMapPass);
     depth_pass->init(context);
@@ -384,6 +365,31 @@ bool RenderingServer::init_lights_resources()
     return true;
 }
 
+RenderPassContext RenderingServer::get_pass_context() const
+{
+    RenderPassContext context;
+    context.frame_obj_bind_group = frame_obj_bind_group;
+    context.frame_uniform_buffer = frame_uniform_buffer;
+    context.frame_objects_layout = frame_objects_layout;
+    context.objects_uniform_buffer = objects_uniform_buffer;
+    context.material_layout = material_layout;
+    
+    context.g_position = g_position_view;
+    context.g_normal = g_normal_view;
+    context.g_metallic_roughness = g_metallic_roughness_view;
+    context.gbuffer_bg_layout = gbuffer_bg_layout;
+    context.gbuffer_bind_group = gbuffer_bind_group;
+    context.g_depth_view = g_depth_view;
+
+    context.lights_buffer = lights_buffer;
+    context.shadow_uniform_buffer = shadow_uniform_buffer;
+    context.shadow_bind_group = shadow_bind_group;
+    context.shadow_layout = shadow_layout;
+    context.shadow_uniform_stride = shadow_uniform_stride;
+    context.lights_depthmap_atlas = lights_depth_atlas.get_texture_view();
+    return context;
+}
+
 void RenderingServer::resize(uint32_t width, uint32_t height)
 {
     auto rendering_device = RenderingDevice::get_singleton();
@@ -419,19 +425,7 @@ void RenderingServer::resize(uint32_t width, uint32_t height)
     if(main_pass)
         main_pass->destroy();
     
-    RenderPassContext context;
-    context.frame_obj_bind_group = frame_obj_bind_group;
-    context.frame_uniform_buffer = frame_uniform_buffer;
-    context.frame_objects_layout = frame_objects_layout;
-    context.objects_uniform_buffer = objects_uniform_buffer;
-    context.material_layout = material_layout;
-    
-    context.g_position = g_position_view;
-    context.g_normal = g_normal_view;
-    context.g_metallic_roughness = g_metallic_roughness_view;
-    context.gbuffer_bg_layout = gbuffer_bg_layout;
-    context.gbuffer_bind_group = gbuffer_bind_group;
-    context.g_depth_view = g_depth_view;
+    const RenderPassContext context = get_pass_context();
     if(gbuffer_pass)
         gbuffer_pass->init(context);
     if(ssao_pass)

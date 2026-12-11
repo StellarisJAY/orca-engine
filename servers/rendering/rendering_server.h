@@ -111,6 +111,7 @@ public:
     bool init_gbuffer_resources();
     bool init_frame_object_uniforms();
     bool init_lights_resources();
+    RenderPassContext get_pass_context() const;
 
     void resize(uint32_t width, uint32_t height);
 
